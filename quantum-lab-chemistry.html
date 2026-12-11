@@ -1,0 +1,2196 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>QUANTUM LAB CHEMISTRY — Media Pembelajaran Kimia SMA</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- React 18 & Babel Standalone untuk kompilasi JSX langsung di Google Apps Script -->
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+  <style>
+    body { font-family: 'Inter', sans-serif; margin: 0; padding: 0; }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #0f172a; }
+    ::-webkit-scrollbar-thumb { background: #334155; border-radius: 9999px; }
+  </style>
+</head>
+<body class="bg-[#060b19] text-slate-100 antialiased">
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState, useEffect, useRef, useMemo, useCallback } = React;
+
+    // ============================================================================
+    // 0. KONFIGURASI FOTO PROFIL PENGEMBANG & LOGO SEKOLAH (TEMPEL LINK DI SINI)
+    // ============================================================================
+    const DEVELOPER_PHOTO_URL = 'https://lh3.googleusercontent.com/d/1Tdg14mcPsiHvgiR7Zve9CjBHhfczrjtt';
+    const SCHOOL_LOGO_URL = 'https://lh3.googleusercontent.com/d/1txlArFMvhDKkKRrOhQ45TnstlI5CfsVl';
+
+    // Helper sinkronisasi Google Apps Script
+    function callAppsScript(fnName, payload = {}) {
+      try {
+        if (typeof google !== 'undefined' && google.script && google.script.run) {
+          const runner = google.script.run.withFailureHandler((err) => {
+            console.warn('Apps Script sync notice:', err);
+          });
+          if (typeof runner[fnName] === 'function') {
+            runner[fnName](payload);
+          }
+        }
+      } catch (err) {
+        console.warn('Mode offline / preview lokal:', err);
+      }
+    }
+
+    // ============================================================================
+    // 1. DATABASE 118 UNSUR KIMIA & PENGECUALIAN KEADAAN DASAR TERVALIDASI
+    // ============================================================================
+    const ELEMENTS_RAW = [
+      [1,'H','Hidrogen',1],[2,'He','Helium',18],[3,'Li','Litium',1],[4,'Be','Berilium',2],[5,'B','Boron',13],[6,'C','Karbon',14],[7,'N','Nitrogen',15],[8,'O','Oksigen',16],[9,'F','Fluorin',17],[10,'Ne','Neon',18],
+      [11,'Na','Natrium',1],[12,'Mg','Magnesium',2],[13,'Al','Aluminium',13],[14,'Si','Silikon',14],[15,'P','Fosforus',15],[16,'S','Belerang',16],[17,'Cl','Klorin',17],[18,'Ar','Argon',18],
+      [19,'K','Kalium',1],[20,'Ca','Kalsium',2],[21,'Sc','Skandium',3],[22,'Ti','Titanium',4],[23,'V','Vanadium',5],[24,'Cr','Kromium',6],[25,'Mn','Mangan',7],[26,'Fe','Besi',8],[27,'Co','Kobalt',9],[28,'Ni','Nikel',10],[29,'Cu','Tembaga',11],[30,'Zn','Seng',12],[31,'Ga','Galium',13],[32,'Ge','Germanium',14],[33,'As','Arsen',15],[34,'Se','Selenium',16],[35,'Br','Bromin',17],[36,'Kr','Kripton',18],
+      [37,'Rb','Rubidium',1],[38,'Sr','Stronsium',2],[39,'Y','Itrium',3],[40,'Zr','Zirkonium',4],[41,'Nb','Niobium',5],[42,'Mo','Molibdenum',6],[43,'Tc','Teknesium',7],[44,'Ru','Rutenium',8],[45,'Rh','Rodium',9],[46,'Pd','Paladium',10],[47,'Ag','Perak',11],[48,'Cd','Kadmium',12],[49,'In','Indium',13],[50,'Sn','Timah',14],[51,'Sb','Antimon',15],[52,'Te','Telurium',16],[53,'I','Iodin',17],[54,'Xe','Xenon',18],
+      [55,'Cs','Sesium',1],[56,'Ba','Barium',2],[57,'La','Lantanum',3],[58,'Ce','Serium',3],[59,'Pr','Praseodimium',3],[60,'Nd','Neodimium',3],[61,'Pm','Prometium',3],[62,'Sm','Samarium',3],[63,'Eu','Europium',3],[64,'Gd','Gadolinium',3],[65,'Tb','Terbium',3],[66,'Dy','Disprosium',3],[67,'Ho','Holmium',3],[68,'Er','Erbium',3],[69,'Tm','Tulium',3],[70,'Yb','Iterbium',3],[71,'Lu','Lutesium',3],[72,'Hf','Hafnium',4],[73,'Ta','Tantalum',5],[74,'W','Wolfram',6],[75,'Re','Renium',7],[76,'Os','Osmium',8],[77,'Ir','Iridium',9],[78,'Pt','Platina',10],[79,'Au','Emas',11],[80,'Hg','Raksa',12],[81,'Tl','Talium',13],[82,'Pb','Timbal',14],[83,'Bi','Bismut',15],[84,'Po','Polonium',16],[85,'At','Astatin',17],[86,'Rn','Radon',18],
+      [87,'Fr','Fransium',1],[88,'Ra','Radium',2],[89,'Ac','Aktinium',3],[90,'Th','Torium',3],[91,'Pa','Protaktinium',3],[92,'U','Uranium',3],[93,'Np','Neptunium',3],[94,'Pu','Plutonium',3],[95,'Am','Amerisium',3],[96,'Cm','Kurium',3],[97,'Bk','Berkelium',3],[98,'Cf','Kalifornium',3],[99,'Es','Einsteinium',3],[100,'Fm','Fermium',3],[101,'Md','Mendelevium',3],[102,'No','Nobelium',3],[103,'Lr','Lawrensium',3],[104,'Rf','Ruterfordium',4],[105,'Db','Dubnium',5],[106,'Sg','Seaborgium',6],[107,'Bh','Bohrium',7],[108,'Hs','Hasium',8],[109,'Mt','Meitnerium',9],[110,'Ds','Darmstadtium',10],[111,'Rg','Roentgenium',11],[112,'Cn','Kopernisium',12],[113,'Nh','Nihonium',13],[114,'Fl','Flerovium',14],[115,'Mc','Moskovium',15],[116,'Lv','Livermorium',16],[117,'Ts','Tenesin',17],[118,'Og','Oganeson',18]
+    ];
+
+    const ELEMENTS = ELEMENTS_RAW.map(([z, symbol, name, group]) => ({ z, symbol, name, group }));
+
+    const AUFBAU_ORDER = [
+      { id: '1s', n: 1, l: 0, cap: 2 }, { id: '2s', n: 2, l: 0, cap: 2 }, { id: '2p', n: 2, l: 1, cap: 6 },
+      { id: '3s', n: 3, l: 0, cap: 2 }, { id: '3p', n: 3, l: 1, cap: 6 }, { id: '4s', n: 4, l: 0, cap: 2 },
+      { id: '3d', n: 3, l: 2, cap: 10 }, { id: '4p', n: 4, l: 1, cap: 6 }, { id: '5s', n: 5, l: 0, cap: 2 },
+      { id: '4d', n: 4, l: 2, cap: 10 }, { id: '5p', n: 5, l: 1, cap: 6 }, { id: '6s', n: 6, l: 0, cap: 2 },
+      { id: '4f', n: 4, l: 3, cap: 14 }, { id: '5d', n: 5, l: 2, cap: 10 }, { id: '6p', n: 6, l: 1, cap: 6 },
+      { id: '7s', n: 7, l: 0, cap: 2 }, { id: '5f', n: 5, l: 3, cap: 14 }, { id: '6d', n: 6, l: 2, cap: 10 },
+      { id: '7p', n: 7, l: 1, cap: 6 }
+    ];
+
+    const GROUND_STATE_EXCEPTIONS = {
+      24: { overrides: { '4s': 1, '3d': 5 }, reason: 'Kestabilan subkulit 3d setengah penuh (3d⁵) dan 4s setengah penuh (4s¹).' },
+      29: { overrides: { '4s': 1, '3d': 10 }, reason: 'Kestabilan subkulit 3d terisi penuh (3d¹⁰) dan 4s setengah penuh (4s¹).' },
+      41: { overrides: { '5s': 1, '4d': 4 }, reason: 'Pengecualian eksperimental blok-d periode 5 ([Kr] 5s¹ 4d⁴).' },
+      42: { overrides: { '5s': 1, '4d': 5 }, reason: 'Kestabilan subkulit 4d setengah penuh (4d⁵).' },
+      44: { overrides: { '5s': 1, '4d': 7 }, reason: 'Pengecualian eksperimental blok-d ([Kr] 5s¹ 4d⁷).' },
+      45: { overrides: { '5s': 1, '4d': 8 }, reason: 'Pengecualian eksperimental blok-d ([Kr] 5s¹ 4d⁸).' },
+      46: { overrides: { '5s': 0, '4d': 10 }, reason: 'Subkulit 4d terisi penuh tanpa elektron pada 5s ([Kr] 4d¹⁰).' },
+      47: { overrides: { '5s': 1, '4d': 10 }, reason: 'Kestabilan subkulit 4d terisi penuh (4d¹⁰).' },
+      57: { overrides: { '4f': 0, '5d': 1 }, reason: 'Lantanum mengisi 5d¹ sebelum 4f ([Xe] 6s² 5d¹).' },
+      58: { overrides: { '4f': 1, '5d': 1 }, reason: 'Serium memiliki konfigurasi [Xe] 6s² 4f¹ 5d¹.' },
+      64: { overrides: { '4f': 7, '5d': 1 }, reason: 'Kestabilan setengah penuh 4f⁷ ([Xe] 6s² 4f⁷ 5d¹).' },
+      78: { overrides: { '6s': 1, '5d': 9 }, reason: 'Pengecualian eksperimental Platina ([Xe] 6s¹ 4f¹⁴ 5d⁹).' },
+      79: { overrides: { '6s': 1, '5d': 10 }, reason: 'Kestabilan penuh 5d¹⁰ ([Xe] 6s¹ 4f¹⁴ 5d¹⁰).' },
+      89: { overrides: { '5f': 0, '6d': 1 }, reason: 'Aktinium mengisi 6d¹ sebelum 5f ([Rn] 7s² 6d¹).' },
+      90: { overrides: { '5f': 0, '6d': 2 }, reason: 'Torium memiliki konfigurasi [Rn] 7s² 6d².' },
+      91: { overrides: { '5f': 2, '6d': 1 }, reason: 'Protaktinium memiliki konfigurasi [Rn] 7s² 5f² 6d¹.' },
+      92: { overrides: { '5f': 3, '6d': 1 }, reason: 'Uranium memiliki konfigurasi [Rn] 7s² 5f³ 6d¹.' },
+      93: { overrides: { '5f': 4, '6d': 1 }, reason: 'Neptunium memiliki konfigurasi [Rn] 7s² 5f⁴ 6d¹.' },
+      96: { overrides: { '5f': 7, '6d': 1 }, reason: 'Kestabilan setengah penuh 5f⁷ ([Rn] 7s² 5f⁷ 6d¹).' },
+      103: { overrides: { '5f': 14, '6d': 0, '7p': 1 }, reason: 'Efek relativistik Lawrensium ([Rn] 7s² 5f¹⁴ 7p¹).' }
+    };
+
+    const NOBLE_GASES = [
+      { z: 86, symbol: 'Rn', cutId: '6p' }, { z: 54, symbol: 'Xe', cutId: '5p' },
+      { z: 36, symbol: 'Kr', cutId: '4p' }, { z: 18, symbol: 'Ar', cutId: '3p' },
+      { z: 10, symbol: 'Ne', cutId: '2p' }, { z: 2, symbol: 'He', cutId: '1s' }
+    ];
+
+    const SUPERSCRIPTS = { '0':'⁰','1':'¹','2':'²','3':'³','4':'⁴','5':'⁵','6':'⁶','7':'⁷','8':'⁸','9':'⁹' };
+    const toSup = (num) => String(num).split('').map(c => SUPERSCRIPTS[c] || c).join('');
+
+    function computeElectronConfig(z, charge = 0) {
+      const element = ELEMENTS[z - 1] || ELEMENTS[0];
+      const totalElectrons = Math.max(1, z - charge);
+
+      const fillNeutral = (eCount, atomicZ) => {
+        let rem = eCount;
+        const map = {};
+        for (const orb of AUFBAU_ORDER) {
+          if (rem <= 0) break;
+          const take = Math.min(orb.cap, rem);
+          map[orb.id] = take;
+          rem -= take;
+        }
+        if (GROUND_STATE_EXCEPTIONS[atomicZ]) {
+          Object.entries(GROUND_STATE_EXCEPTIONS[atomicZ].overrides).forEach(([k, v]) => {
+            if (v === 0) delete map[k];
+            else map[k] = v;
+          });
+        }
+        return map;
+      };
+
+      let occMap = {};
+      if (charge === 0) {
+        occMap = fillNeutral(totalElectrons, z);
+      } else if (charge < 0) {
+        occMap = fillNeutral(totalElectrons, totalElectrons);
+      } else {
+        occMap = fillNeutral(z, z);
+        let toRemove = Math.min(charge, z - 1);
+        const removalOrder = [...AUFBAU_ORDER]
+          .filter(o => (occMap[o.id] || 0) > 0)
+          .sort((a, b) => (b.n - a.n) || (b.l - a.l));
+        for (const orb of removalOrder) {
+          if (toRemove <= 0) break;
+          const cur = occMap[orb.id] || 0;
+          const remHere = Math.min(cur, toRemove);
+          occMap[orb.id] = cur - remHere;
+          if (occMap[orb.id] === 0) delete occMap[orb.id];
+          toRemove -= remHere;
+        }
+      }
+
+      const subshells = AUFBAU_ORDER
+        .filter(o => (occMap[o.id] || 0) > 0)
+        .map(o => {
+          const count = occMap[o.id];
+          const numBoxes = 2 * o.l + 1;
+          const boxes = Array.from({ length: numBoxes }, (_, idx) => ({
+            ml: -o.l + idx,
+            up: false,
+            down: false,
+            lastElectron: null
+          }));
+          for (let e = 0; e < count; e++) {
+            const boxIdx = e % numBoxes;
+            if (e < numBoxes) boxes[boxIdx].up = true;
+            else boxes[boxIdx].down = true;
+          }
+          return { ...o, count, numBoxes, boxes };
+        });
+
+      const lastSubshell = subshells[subshells.length - 1];
+      let quantumNumbers = { n: 1, l: 0, ml: 0, ms: '+½', subshell: '1s', electronIndexInSubshell: 1 };
+      if (lastSubshell) {
+        const eIdx = lastSubshell.count - 1;
+        const boxIdx = eIdx % lastSubshell.numBoxes;
+        const isUp = eIdx < lastSubshell.numBoxes;
+        lastSubshell.boxes[boxIdx].lastElectron = isUp ? 'up' : 'down';
+        quantumNumbers = {
+          n: lastSubshell.n,
+          l: lastSubshell.l,
+          ml: lastSubshell.boxes[boxIdx].ml,
+          ms: isUp ? '+½' : '-½',
+          subshell: lastSubshell.id,
+          electronIndexInSubshell: lastSubshell.count
+        };
+      }
+
+      const fullConfig = subshells.map(s => `${s.id}${toSup(s.count)}`).join(' ');
+
+      let nobleGasConfig = fullConfig;
+      for (const ng of NOBLE_GASES) {
+        if (totalElectrons > ng.z) {
+          const cutIdx = AUFBAU_ORDER.findIndex(o => o.id === ng.cutId);
+          const coreSum = AUFBAU_ORDER.slice(0, cutIdx + 1).reduce((acc, o) => acc + (occMap[o.id] || 0), 0);
+          if (coreSum === ng.z) {
+            const tail = subshells.filter(s => AUFBAU_ORDER.findIndex(o => o.id === s.id) > cutIdx);
+            if (tail.length > 0) {
+              nobleGasConfig = `[${ng.symbol}] ` + tail.map(s => `${s.id}${toSup(s.count)}`).join(' ');
+              break;
+            }
+          }
+        }
+      }
+
+      const shellMap = {};
+      subshells.forEach(s => { shellMap[s.n] = (shellMap[s.n] || 0) + s.count; });
+      const shellNames = ['K', 'L', 'M', 'N', 'O', 'P', 'Q'];
+      const bohrShells = Object.keys(shellMap)
+        .map(Number)
+        .sort((a, b) => a - b)
+        .map(n => ({ n, name: shellNames[n - 1] || `n=${n}`, count: shellMap[n], max: 2 * n * n }));
+
+      const maxN = bohrShells.length ? bohrShells[bohrShells.length - 1].n : 1;
+      const valenceElectrons = subshells
+        .filter(s => s.n === maxN || (s.l >= 2 && s.n === maxN - 1 && s.count < s.cap))
+        .reduce((acc, s) => acc + s.count, 0);
+
+      let unpairedElectrons = 0;
+      subshells.forEach(s => s.boxes.forEach(b => {
+        if (b.up && !b.down) unpairedElectrons += 1;
+      }));
+
+      return {
+        element,
+        z,
+        charge,
+        totalElectrons,
+        subshells,
+        fullConfig,
+        nobleGasConfig,
+        bohrShells,
+        valenceElectrons,
+        unpairedElectrons,
+        lastSubshell,
+        quantumNumbers,
+        exception: charge === 0 ? GROUND_STATE_EXCEPTIONS[z] : null
+      };
+    }
+
+    // ============================================================================
+    // 2. DATA GAMIFIKASI, LEVEL, AVATAR, BADGE & BANK SOAL
+    // ============================================================================
+    const LEVELS = [
+      { level: 1, title: 'Electron Beginner', minXp: 0 },
+      { level: 2, title: 'Atomic Explorer', minXp: 250 },
+      { level: 3, title: 'Orbital Researcher', minXp: 600 },
+      { level: 4, title: 'Quantum Apprentice', minXp: 1100 },
+      { level: 5, title: 'Quantum Scientist', minXp: 1800 },
+      { level: 6, title: 'Quantum Master', minXp: 2700 }
+    ];
+
+    function getLevelInfo(xp) {
+      let current = LEVELS[0];
+      let next = LEVELS[1];
+      for (let i = 0; i < LEVELS.length; i++) {
+        if (xp >= LEVELS[i].minXp) {
+          current = LEVELS[i];
+          next = LEVELS[i + 1] || null;
+        }
+      }
+      const progress = next ? Math.min(100, Math.round(((xp - current.minXp) / (next.minXp - current.minXp)) * 100)) : 100;
+      return { ...current, next, progress };
+    }
+
+    const AVATARS = [
+      { id: 'av1', name: 'Cadet Bohr', emoji: '🧑‍🚀', cost: 0, color: 'from-cyan-500 to-blue-600' },
+      { id: 'av2', name: 'Dr. Orbital', emoji: '👩‍🔬', cost: 0, color: 'from-violet-500 to-purple-600' },
+      { id: 'av3', name: 'Quantum Bot', emoji: '🤖', cost: 150, color: 'from-emerald-500 to-teal-600' },
+      { id: 'av4', name: 'Photon Knight', emoji: '⚡', cost: 300, color: 'from-amber-500 to-orange-600' },
+      { id: 'av5', name: 'Schrödinger Cat', emoji: '🐱‍🚀', cost: 500, color: 'from-pink-500 to-rose-600' },
+      { id: 'av6', name: 'Grand Alchemist', emoji: '🧙‍♂️', cost: 800, color: 'from-yellow-400 to-amber-600' }
+    ];
+
+    const BADGES_CATALOG = [
+      { id: 'bohr', name: 'Bohr Expert', desc: 'Menyelesaikan simulasi & tantangan konfigurasi kulit Bohr.', icon: '🪐' },
+      { id: 'aufbau', name: 'Aufbau Master', desc: 'Menguasai urutan tingkat energi pengisian orbital.', icon: '📶' },
+      { id: 'pauli', name: 'Pauli Guardian', desc: 'Mendeteksi pelanggaran larangan Pauli dengan tepat.', icon: '🛡️' },
+      { id: 'hund', name: 'Hund Specialist', desc: 'Menyusun elektron pada orbital setingkat sesuai aturan Hund.', icon: '🧲' },
+      { id: 'orbital', name: 'Orbital Explorer', desc: 'Menjelajahi bentuk balon 3D subkulit s, p, d, dan f.', icon: '🔮' },
+      { id: 'quantum_num', name: 'Quantum Number Expert', desc: 'Menentukan empat bilangan kuantum elektron terakhir.', icon: '🎯' },
+      { id: 'config_master', name: 'Electron Configuration Master', desc: 'Menyelesaikan evaluasi akhir & pengecualian konfigurasi.', icon: '👑' }
+    ];
+
+    const INITIAL_STUDENTS_DEMO = [
+      { id: 'S01', name: 'Alya Putri', kelas: 'XI MIPA 1', xp: 1450, avgScore: 92, progress: 88, weakTopic: 'Bilangan Kuantum Magnetik' },
+      { id: 'S02', name: 'Rizky Pratama', kelas: 'XI MIPA 1', xp: 980, avgScore: 84, progress: 72, weakTopic: 'Ion Logam Transisi' },
+      { id: 'S03', name: 'Nadia Safitri', kelas: 'XI MIPA 1', xp: 620, avgScore: 68, progress: 50, weakTopic: 'Aturan Hund & Spin' },
+      { id: 'S04', name: 'Dimas Nugroho', kelas: 'XI MIPA 2', xp: 1920, avgScore: 96, progress: 95, weakTopic: '-' },
+      { id: 'S05', name: 'Farah Salsabila', kelas: 'XI MIPA 2', xp: 410, avgScore: 64, progress: 40, weakTopic: 'Prinsip Aufbau (4s vs 3d)' }
+    ];
+
+    const INITIAL_MATERIALS = [
+      { id: 'M1', title: 'Model Atom Bohr & Kapasitas Kulit (2n²)', zone: 'Zona 1', summary: 'Elektron mengelilingi inti pada lintasan kulit K, L, M, N dengan kapasitas maksimum 2n².' },
+      { id: 'M2', title: 'Mekanika Kuantum: Subkulit s, p, d, f', zone: 'Zona 2', summary: 'Orbital adalah daerah kebolehjadian terbesar menemukan elektron. Kapasitas s=2, p=6, d=10, f=14.' },
+      { id: 'M3', title: 'Prinsip Aufbau, Larangan Pauli & Aturan Hund', zone: 'Zona 3', summary: 'Pengisian dari energi terendah, maksimum 2 elektron berlawanan spin per orbital, dan pengisian tunggal sejajar.' },
+      { id: 'M4', title: 'Empat Bilangan Kuantum (n, l, m_l, m_s)', zone: 'Zona 4', summary: 'Alamat lengkap elektron dalam atom yang ditentukan dari kulit, bentuk subkulit, orientasi, dan spin.' }
+    ];
+
+    const INITIAL_QUIZ_BANK = [
+      {
+        id: 'Q1', topic: 'Model Atom Bohr', level: 'C1',
+        question: 'Jumlah elektron maksimum yang dapat menempati kulit M (n = 3) menurut rumus 2n² adalah...',
+        options: ['8 elektron', '18 elektron', '32 elektron', '2 elektron'], answer: 1,
+        explanation: 'Berdasarkan rumus kapasitas kulit 2n², untuk kulit M (n = 3) kapasitas maksimumnya adalah 2 × (3)² = 18 elektron.'
+      },
+      {
+        id: 'Q2', topic: 'Prinsip Aufbau', level: 'C2',
+        question: 'Setelah subkulit 3p terisi penuh, elektron berikutnya akan mengisi subkulit...',
+        options: ['3d terlebih dahulu karena n = 3', '4s terlebih dahulu karena tingkat energinya lebih rendah dari 3d', '4p terlebih dahulu', '4d terlebih dahulu'], answer: 1,
+        explanation: 'Menurut prinsip Aufbau, subkulit 4s (n+l = 4+0 = 4) memiliki tingkat energi lebih rendah dibandingkan 3d (n+l = 3+2 = 5).'
+      },
+      {
+        id: 'Q3', topic: 'Pengecualian Konfigurasi', level: 'C3',
+        question: 'Konfigurasi elektron keadaan dasar yang paling tepat untuk atom Kromium (₂₄Cr) adalah...',
+        options: ['[Ar] 4s² 3d⁴', '[Ar] 4s¹ 3d⁵', '[Ar] 3d⁶', '[Ar] 4s² 3d⁵'], answer: 1,
+        explanation: 'Atom ₂₄Cr mengalami eksitasi satu elektron dari 4s ke 3d untuk mencapai kestabilan subkulit setengah penuh: [Ar] 4s¹ 3d⁵.'
+      },
+      {
+        id: 'Q4', topic: 'Aturan Hund & Pauli', level: 'C3',
+        question: 'Pada atom Nitrogen (₇N) dengan konfigurasi 1s² 2s² 2p³, susunan elektron pada tiga orbital 2p yang benar adalah...',
+        options: ['[↑↓] [↑ ] [  ]', '[↑ ] [↑ ] [↑ ]', '[↑↑] [↑ ] [  ]', '[↑↓] [↓ ] [  ]'], answer: 1,
+        explanation: 'Sesuai Aturan Hund, tiga elektron pada subkulit 2p menempati ketiga orbital satu per satu dengan spin sejajar: [↑] [↑] [↑].'
+      },
+      {
+        id: 'Q5', topic: 'Empat Bilangan Kuantum', level: 'C3',
+        question: 'Nilai keempat bilangan kuantum elektron terakhir atom Nitrogen (₇N, konvensi mₗ dari -1 ke +1, spin +½ dahulu) adalah...',
+        options: ['n = 2, l = 1, mₗ = +1, mₛ = +½', 'n = 2, l = 1, mₗ = -1, mₛ = -½', 'n = 2, l = 0, mₗ = 0, mₛ = +½', 'n = 3, l = 1, mₗ = +1, mₛ = +½'], answer: 0,
+        explanation: 'Elektron terakhir ₇N berada di 2p³ (kotak ketiga: mₗ = +1) dengan arah spin ke atas (mₛ = +½), n = 2, l = 1.'
+      },
+      {
+        id: 'Q6', topic: 'Konfigurasi Ion Transisi (HOTS)', level: 'C4',
+        question: 'Konfigurasi elektron yang benar untuk ion Besi(III) atau Fe³⁺ (nomor atom Fe = 26) adalah...',
+        options: ['[Ar] 4s² 3d³', '[Ar] 3d⁵', '[Ar] 4s¹ 3d⁴', '[Ar] 4s² 3d⁶'], answer: 1,
+        explanation: 'Atom netral ₂₆Fe = [Ar] 4s² 3d⁶. Saat membentuk Fe³⁺, dilepas 2 elektron dari kulit terluar n=4 (4s²) lalu 1 elektron dari 3d, menghasilkan [Ar] 3d⁵.'
+      }
+    ];
+
+    // ============================================================================
+    // 3. LABORATORIUM MODEL ATOM BOHR INTERAKTIF
+    // ============================================================================
+    function BohrAtomLab({ darkMode, onReward }) {
+      const [z, setZ] = useState(11);
+      const [mode, setMode] = useState('explore'); // 'explore' | 'challenge'
+      const [targetZ, setTargetZ] = useState(17);
+      const [userShells, setUserShells] = useState([0, 0, 0, 0]);
+      const [challengeFeedback, setChallengeFeedback] = useState(null);
+
+      const config = useMemo(() => computeElectronConfig(z, 0), [z]);
+      const targetConfig = useMemo(() => computeElectronConfig(targetZ, 0), [targetZ]);
+
+      const startNewChallenge = () => {
+        const candidates = [3, 6, 8, 11, 12, 13, 15, 17, 19, 20];
+        const next = candidates[Math.floor(Math.random() * candidates.length)];
+        setTargetZ(next);
+        setUserShells([0, 0, 0, 0]);
+        setChallengeFeedback(null);
+      };
+
+      const checkBohrChallenge = () => {
+        const expected = [0, 0, 0, 0];
+        targetConfig.bohrShells.forEach(s => {
+          if (s.n <= 4) expected[s.n - 1] = s.count;
+        });
+        const isCorrect = expected.every((val, i) => val === userShells[i]);
+        if (isCorrect) {
+          setChallengeFeedback({ ok: true, msg: `Luar biasa! Konfigurasi kulit ${targetConfig.element.name} (${targetConfig.element.symbol}) benar: ${expected.filter(x => x > 0).join(', ')}. (+60 XP)` });
+          onReward(60, 25, 'bohr');
+        } else {
+          setChallengeFeedback({ ok: false, msg: `Belum tepat. Ingat kapasitas maksimum: K=2, L=8, M=18, N=32, dan elektron valensi maksimal 8 untuk golongan utama.` });
+        }
+      };
+
+      const displayShells = mode === 'explore'
+        ? config.bohrShells
+        : userShells.map((c, idx) => ({ n: idx + 1, name: ['K', 'L', 'M', 'N'][idx], count: c, max: 2 * (idx + 1) ** 2 })).filter(s => s.count > 0 || s.n <= 3);
+
+      return (
+        <div className="space-y-6">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="text-2xl font-extrabold">🪐 Laboratorium Konfigurasi Elektron Bohr</h2>
+              <p className="text-xs sm:text-sm text-slate-400">Rumus kapasitas maksimum setiap kulit ke-n: <strong className="text-cyan-400">2n²</strong> (K = 2, L = 8, M = 18, N = 32)</p>
+            </div>
+            <div className="flex gap-2">
+              <button onClick={() => setMode('explore')} className={`px-4 py-2 rounded-xl text-xs font-bold ${mode === 'explore' ? 'bg-cyan-500 text-slate-950' : 'bg-slate-800 text-slate-300'}`}>
+                Mode Eksplorasi
+              </button>
+              <button onClick={() => { setMode('challenge'); startNewChallenge(); }} className={`px-4 py-2 rounded-xl text-xs font-bold ${mode === 'challenge' ? 'bg-amber-400 text-slate-950' : 'bg-slate-800 text-slate-300'}`}>
+                🎯 Tantangan Susun Kulit
+              </button>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
+            <div className="lg:col-span-6 flex flex-col items-center justify-center p-6 rounded-3xl bg-[#040814] border border-slate-800 relative overflow-hidden">
+              <svg viewBox="0 0 360 360" className="w-full max-w-sm h-auto">
+                <defs>
+                  <radialGradient id="nucleusGlow">
+                    <stop offset="0%" stopColor="#fbbf24" />
+                    <stop offset="70%" stopColor="#f59e0b" />
+                    <stop offset="100%" stopColor="#b45309" />
+                  </radialGradient>
+                </defs>
+                {[1, 2, 3, 4].map(n => {
+                  const r = 38 + n * 34;
+                  const shellObj = displayShells.find(s => s.n === n);
+                  const eCount = shellObj ? shellObj.count : 0;
+                  return (
+                    <g key={n}>
+                      <circle cx="180" cy="180" r={r} fill="none" stroke={eCount > 0 ? '#38bdf8' : '#1e293b'} strokeWidth={eCount > 0 ? '1.6' : '1'} strokeDasharray={eCount > 0 ? 'none' : '4 4'} />
+                      <text x="180" y={180 - r - 4} textAnchor="middle" fill="#64748b" fontSize="9" fontWeight="bold">
+                        {['K', 'L', 'M', 'N'][n - 1]} ({eCount})
+                      </text>
+                      {Array.from({ length: Math.min(eCount, 32) }).map((_, idx) => {
+                        const angle = (2 * Math.PI * idx) / eCount - Math.PI / 2;
+                        const ex = 180 + r * Math.cos(angle);
+                        const ey = 180 + r * Math.sin(angle);
+                        return (
+                          <g key={idx}>
+                            <circle cx={ex} cy={ey} r="4.5" fill="#22d3ee" />
+                            <circle cx={ex} cy={ey} r="2" fill="#ffffff" />
+                          </g>
+                        );
+                      })}
+                    </g>
+                  );
+                })}
+                <circle cx="180" cy="180" r="22" fill="url(#nucleusGlow)" />
+                <text x="180" y="184" textAnchor="middle" fill="#0f172a" fontSize="12" fontWeight="900">
+                  {mode === 'explore' ? config.element.symbol : targetConfig.element.symbol}
+                </text>
+              </svg>
+              <span className="text-[11px] text-slate-400 mt-2">Visualisasi Ilustratif Kulit Elektron Bohr (2n²)</span>
+            </div>
+
+            <div className={`lg:col-span-6 p-6 rounded-3xl border space-y-4 ${darkMode ? 'bg-slate-900/80 border-slate-800' : 'bg-white border-slate-200'}`}>
+              {mode === 'explore' ? (
+                <>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <span className="text-xs text-cyan-400 font-bold">Unsur Dipilih</span>
+                      <h3 className="text-xl font-black">{config.element.name} ({config.element.symbol}) • Z = {z}</h3>
+                    </div>
+                    <div className="flex gap-1.5">
+                      {[11, 12, 17, 20].map(preset => (
+                        <button key={preset} onClick={() => setZ(preset)} className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-cyan-500/20 text-xs font-bold text-cyan-300">
+                          {ELEMENTS[preset - 1].symbol} ({preset})
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div>
+                    <div className="flex justify-between text-xs font-bold mb-1">
+                      <span>Nomor Atom / Jumlah Elektron: {z}</span>
+                      <span>1 – 36</span>
+                    </div>
+                    <input type="range" min={1} max={36} value={z} onChange={(e) => setZ(Number(e.target.value))} className="w-full accent-cyan-400" />
+                  </div>
+
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                    {['K', 'L', 'M', 'N'].map((sName, i) => {
+                      const found = config.bohrShells.find(s => s.n === i + 1);
+                      return (
+                        <div key={sName} className="p-3 rounded-2xl bg-slate-950/70 border border-slate-800 text-center">
+                          <div className="text-xs font-bold text-slate-400">Kulit {sName} (maks {2 * (i + 1) ** 2})</div>
+                          <div className="text-2xl font-black text-cyan-400 mt-1">{found ? found.count : 0}</div>
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  <div className="p-4 rounded-2xl bg-cyan-500/10 border border-cyan-500/30 flex flex-wrap justify-between gap-2 text-xs">
+                    <span>Konfigurasi Kulit: <strong className="text-cyan-300 text-sm">{config.bohrShells.map(s => s.count).join(', ')}</strong></span>
+                    <span>Elektron Valensi: <strong className="text-amber-300 text-sm">{config.valenceElectrons}</strong></span>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <span className="text-xs font-bold text-amber-400">Tantangan Susun Elektron</span>
+                      <h3 className="text-lg font-black">Susun elektron untuk {targetConfig.element.name} ({targetConfig.element.symbol}, Z = {targetZ})</h3>
+                    </div>
+                    <button onClick={startNewChallenge} className="px-3 py-1.5 rounded-xl bg-slate-800 text-xs font-bold">Soal Baru</button>
+                  </div>
+
+                  <div className="space-y-2.5">
+                    {['K (maks 2)', 'L (maks 8)', 'M (maks 18)', 'N (maks 32)'].map((label, idx) => (
+                      <div key={label} className="flex items-center justify-between p-3 rounded-xl bg-slate-950/70 border border-slate-800">
+                        <span className="text-xs font-bold">Kulit {label}</span>
+                        <div className="flex items-center gap-3">
+                          <button onClick={() => setUserShells(s => s.map((v, i) => i === idx ? Math.max(0, v - 1) : v))} className="w-8 h-8 rounded-lg bg-slate-800 font-black">-</button>
+                          <span className="w-6 text-center font-black text-cyan-400">{userShells[idx]}</span>
+                          <button onClick={() => setUserShells(s => s.map((v, i) => i === idx ? Math.min(2 * (idx + 1) ** 2, v + 1) : v))} className="w-8 h-8 rounded-lg bg-cyan-500 text-slate-950 font-black">+</button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+
+                  <div className="flex items-center justify-between text-xs font-bold">
+                    <span>Total Elektron Terpasang: {userShells.reduce((a, b) => a + b, 0)} / {targetZ}</span>
+                    <button onClick={checkBohrChallenge} className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 text-white font-bold">Periksa Jawaban</button>
+                  </div>
+
+                  {challengeFeedback && (
+                    <div className={`p-3.5 rounded-2xl text-xs font-semibold ${challengeFeedback.ok ? 'bg-emerald-500/20 border border-emerald-500/40 text-emerald-200' : 'bg-rose-500/20 border border-rose-500/40 text-rose-200'}`}>
+                      {challengeFeedback.msg}
+                    </div>
+                  )}
+                </>
+              )}
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    // ============================================================================
+    // 4. LABORATORIUM MEKANIKA KUANTUM: GENERATOR 118 UNSUR, AUFBAU, PAULI & HUND
+    // ============================================================================
+    function QuantumConfigLab({ darkMode, onReward }) {
+      const [z, setZ] = useState(24);
+      const [charge, setCharge] = useState(0);
+      const [tab, setTab] = useState('generator');
+      const [hundBoxes, setHundBoxes] = useState([0, 0, 0]);
+      const [hundMsg, setHundMsg] = useState('');
+
+      const cfg = useMemo(() => computeElectronConfig(z, charge), [z, charge]);
+
+      const handleHundClick = (boxIdx) => {
+        setHundBoxes(prev => {
+          const next = [...prev];
+          next[boxIdx] = (next[boxIdx] + 1) % 3;
+          return next;
+        });
+      };
+
+      const validateHund = () => {
+        const total = hundBoxes.reduce((a, b) => a + b, 0);
+        if (total !== 3) {
+          setHundMsg(`Saat ini terisi ${total} elektron. Masukkan tepat 3 elektron untuk p³!`);
+          return;
+        }
+        if (hundBoxes.every(v => v === 1)) {
+          setHundMsg('🎉 Tepat! Ketiga elektron menempati orbital satu per satu dengan spin sejajar [↑] [↑] [↑] sesuai Aturan Hund! (+50 XP)');
+          onReward(50, 20, 'hund');
+        } else {
+          setHundMsg('❌ Melanggar Aturan Hund! Jangan memasangkan elektron sebelum semua orbital setingkat terisi masing-masing 1 elektron.');
+        }
+      };
+
+      return (
+        <div className="space-y-6">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="text-2xl font-extrabold">⚛️ Lab Konfigurasi Kuantum, Aufbau, Pauli & Hund</h2>
+              <p className="text-xs sm:text-sm text-slate-400">Generator lengkap Z = 1–118 (termasuk pengecualian Cr, Cu, dll. serta konfigurasi ion).</p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {[
+                { id: 'generator', label: 'Generator 118 Unsur' },
+                { id: 'aufbau', label: 'Diagram Aufbau' },
+                { id: 'pauli_hund', label: 'Simulasi Pauli & Hund' }
+              ].map(t => (
+                <button key={t.id} onClick={() => setTab(t.id)} className={`px-3.5 py-2 rounded-xl text-xs font-bold ${tab === t.id ? 'bg-cyan-500 text-slate-950' : 'bg-slate-800 text-slate-300'}`}>
+                  {t.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {tab === 'generator' && (
+            <div className="space-y-5">
+              <div className={`p-5 rounded-3xl border grid grid-cols-1 md:grid-cols-3 gap-4 ${darkMode ? 'bg-slate-900/80 border-slate-800' : 'bg-white border-slate-200'}`}>
+                <div>
+                  <label className="text-xs font-bold text-slate-400">Pilih Unsur (Z = 1 s.d. 118)</label>
+                  <select value={z} onChange={(e) => setZ(Number(e.target.value))} className="mt-1 w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-white text-xs font-bold">
+                    {ELEMENTS.map(el => (
+                      <option key={el.z} value={el.z}>{el.z}. {el.name} ({el.symbol})</option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="text-xs font-bold text-slate-400">Muatan Ion (0 = Atom Netral)</label>
+                  <select value={charge} onChange={(e) => setCharge(Number(e.target.value))} className="mt-1 w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-white text-xs font-bold">
+                    {[-3, -2, -1, 0, 1, 2, 3, 4].map(c => (
+                      <option key={c} value={c}>{c === 0 ? '0 (Atom Netral)' : c > 0 ? `+${c} (Kation)` : `${c} (Anion)`}</option>
+                    ))}
+                  </select>
+                </div>
+                <div className="flex flex-wrap items-end gap-1.5">
+                  {[
+                    { label: '₇N', zVal: 7, cVal: 0 },
+                    { label: '₂₄Cr', zVal: 24, cVal: 0 },
+                    { label: '₂₉Cu', zVal: 29, cVal: 0 },
+                    { label: '₂₆Fe³⁺', zVal: 26, cVal: 3 }
+                  ].map(p => (
+                    <button key={p.label} onClick={() => { setZ(p.zVal); setCharge(p.cVal); }} className="px-3 py-2 rounded-xl bg-violet-600/30 border border-violet-500/40 text-xs font-bold text-violet-200">
+                      {p.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {cfg.exception && (
+                <div className="p-4 rounded-2xl bg-amber-500/15 border border-amber-500/40 text-amber-200 text-xs flex items-center gap-2.5">
+                  <span className="text-lg">⚡</span>
+                  <span><strong>Pengecualian Keadaan Dasar ({cfg.element.symbol}):</strong> {cfg.exception.reason}</span>
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+                <div className={`lg:col-span-6 p-5 rounded-3xl border space-y-3 ${darkMode ? 'bg-slate-900/80 border-slate-800' : 'bg-white border-slate-200'}`}>
+                  <h3 className="text-base font-extrabold text-cyan-400">
+                    Hasil Konfigurasi: {cfg.element.name} ({cfg.element.symbol}{charge === 0 ? '' : charge > 0 ? `${charge}+` : `${Math.abs(charge)}-`})
+                  </h3>
+                  <div className="p-3.5 rounded-2xl bg-slate-950/70 border border-slate-800 space-y-2 text-xs">
+                    <div><span className="text-slate-400">Konfigurasi Lengkap:</span> <div className="font-mono font-bold text-sm text-white mt-0.5">{cfg.fullConfig}</div></div>
+                    <div><span className="text-slate-400">Singkatan Gas Mulia:</span> <span className="font-mono font-bold text-cyan-300">{cfg.nobleGasConfig}</span></div>
+                    <div><span className="text-slate-400">Kulit Bohr:</span> <strong className="text-emerald-300">{cfg.bohrShells.map(s => `${s.name}:${s.count}`).join(' | ')}</strong></div>
+                    <div><span className="text-slate-400">Elektron Valensi:</span> <strong className="text-amber-300">{cfg.valenceElectrons}</strong> • <span className="text-slate-400">Elektron Tidak Berpasangan:</span> <strong className="text-rose-300">{cfg.unpairedElectrons}</strong></div>
+                  </div>
+                  <div className="p-3.5 rounded-2xl bg-violet-500/15 border border-violet-500/30 text-xs">
+                    <div className="font-bold text-violet-300 mb-1">4 Bilangan Kuantum Elektron Terakhir ({cfg.quantumNumbers.subshell}):</div>
+                    <div className="grid grid-cols-4 gap-2 text-center font-mono font-black">
+                      <div className="p-2 rounded-xl bg-slate-950">n = {cfg.quantumNumbers.n}</div>
+                      <div className="p-2 rounded-xl bg-slate-950">l = {cfg.quantumNumbers.l}</div>
+                      <div className="p-2 rounded-xl bg-slate-950">mₗ = {cfg.quantumNumbers.ml}</div>
+                      <div className="p-2 rounded-xl bg-slate-950">mₛ = {cfg.quantumNumbers.ms}</div>
+                    </div>
+                  </div>
+                </div>
+
+                <div className={`lg:col-span-6 p-5 rounded-3xl border space-y-3 max-h-96 overflow-y-auto ${darkMode ? 'bg-slate-900/80 border-slate-800' : 'bg-white border-slate-200'}`}>
+                  <h3 className="text-sm font-extrabold">Diagram Kotak Orbital (Sorotan Emas = Elektron Terakhir)</h3>
+                  <div className="space-y-2.5">
+                    {cfg.subshells.map(sub => (
+                      <div key={sub.id} className="flex flex-wrap items-center gap-2">
+                        <span className="w-11 font-mono font-bold text-xs text-cyan-400">{sub.id}{toSup(sub.count)}</span>
+                        <div className="flex gap-1">
+                          {sub.boxes.map((box, bIdx) => (
+                            <div key={bIdx} className={`w-9 h-9 rounded-lg border flex items-center justify-center text-sm font-black ${box.lastElectron ? 'border-amber-400 bg-amber-500/20' : 'border-slate-700 bg-slate-950/80'}`} title={`m_l = ${box.ml}`}>
+                              <span className={box.lastElectron === 'up' ? 'text-amber-300' : 'text-cyan-300'}>{box.up ? '↑' : ''}</span>
+                              <span className={box.lastElectron === 'down' ? 'text-amber-300' : 'text-rose-400'}>{box.down ? '↓' : ''}</span>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {tab === 'aufbau' && (
+            <div className={`p-6 rounded-3xl border space-y-4 ${darkMode ? 'bg-slate-900/80 border-slate-800' : 'bg-white border-slate-200'}`}>
+              <div className="flex items-center justify-between">
+                <h3 className="text-lg font-extrabold">📶 Tangga Tingkat Energi Prinsip Aufbau</h3>
+                <button onClick={() => onReward(40, 15, 'aufbau')} className="px-4 py-2 rounded-xl bg-cyan-500 text-slate-950 font-bold text-xs">
+                  Klaim Pemahaman Aufbau (+40 XP)
+                </button>
+              </div>
+              <p className="text-xs text-slate-400">Elektron mengisi orbital mulai dari tingkat energi terendah (nilai <strong>n + l</strong> terkecil) menuju tingkat energi lebih tinggi:</p>
+              <div className="flex flex-wrap items-center gap-2">
+                {AUFBAU_ORDER.map((orb, idx) => (
+                  <React.Fragment key={orb.id}>
+                    <div className="px-3 py-2 rounded-xl bg-gradient-to-br from-cyan-500/20 to-blue-600/20 border border-cyan-500/40 text-center">
+                      <div className="font-mono font-black text-sm text-cyan-300">{orb.id}</div>
+                      <div className="text-[10px] text-slate-400">maks {orb.cap}e⁻</div>
+                    </div>
+                    {idx < AUFBAU_ORDER.length - 1 && <span className="text-slate-500 font-bold">→</span>}
+                  </React.Fragment>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {tab === 'pauli_hund' && (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+              <div className={`p-5 rounded-3xl border space-y-3 ${darkMode ? 'bg-slate-900/80 border-slate-800' : 'bg-white border-slate-200'}`}>
+                <h3 className="text-base font-extrabold text-cyan-400">🛡️ Asas Larangan Pauli</h3>
+                <p className="text-xs text-slate-400">Dalam satu orbital maksimum terdapat dua elektron dengan arah spin berlawanan (+½ dan -½).</p>
+                <div className="grid grid-cols-2 gap-3 text-center text-xs">
+                  <div className="p-3 rounded-2xl bg-emerald-500/15 border border-emerald-500/40">
+                    <div className="text-2xl font-black text-emerald-300">[ ↑↓ ]</div>
+                    <div className="font-bold text-emerald-300 mt-1">BENAR (Spin Berlawanan)</div>
+                  </div>
+                  <div className="p-3 rounded-2xl bg-rose-500/15 border border-rose-500/40">
+                    <div className="text-2xl font-black text-rose-300">[ ↑↑ ]</div>
+                    <div className="font-bold text-rose-300 mt-1">SALAH (Melanggar Pauli)</div>
+                  </div>
+                </div>
+                <button onClick={() => onReward(40, 15, 'pauli')} className="w-full py-2 rounded-xl bg-emerald-500 text-slate-950 font-bold text-xs">
+                  Saya Paham Larangan Pauli (+40 XP)
+                </button>
+              </div>
+
+              <div className={`p-5 rounded-3xl border space-y-3 ${darkMode ? 'bg-slate-900/80 border-slate-800' : 'bg-white border-slate-200'}`}>
+                <h3 className="text-base font-extrabold text-amber-400">🧲 Latihan Interaktif Aturan Hund (Subkulit 2p³)</h3>
+                <p className="text-xs text-slate-400">Klik kotak orbital di bawah ini untuk mengisi tepat <strong>3 elektron</strong> pada subkulit 2p sesuai aturan Hund!</p>
+                <div className="flex justify-center gap-3 py-2">
+                  {hundBoxes.map((state, idx) => (
+                    <button key={idx} onClick={() => handleHundClick(idx)} className="w-16 h-16 rounded-2xl border-2 border-cyan-400/50 bg-slate-950 flex flex-col items-center justify-center">
+                      <span className="text-xl font-black text-cyan-300">{state === 0 ? '·' : state === 1 ? '↑' : '↑↓'}</span>
+                      <span className="text-[10px] text-slate-400">mₗ = {idx - 1}</span>
+                    </button>
+                  ))}
+                </div>
+                <button onClick={validateHund} className="w-full py-2 rounded-xl bg-amber-400 text-slate-950 font-bold text-xs">Validasi Susunan Hund</button>
+                {hundMsg && <div className="p-3 rounded-xl bg-slate-950 text-xs text-cyan-200">{hundMsg}</div>}
+              </div>
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    // ============================================================================
+    // 5. VISUALISASI ORBITAL 3D (BENTUK BALON / LOBUS 3 DIMENSI s, p, d, f)
+    // ============================================================================
+    function Orbital3DVisualizer({ darkMode, onEarnBadge }) {
+      const [orbitalType, setOrbitalType] = useState('p');
+      const [rotY, setRotY] = useState(0.55);
+      const [rotX, setRotX] = useState(0.38);
+      const [autoRotate, setAutoRotate] = useState(true);
+      const [opacity, setOpacity] = useState(0.92);
+      const [isDragging, setIsDragging] = useState(false);
+      const dragRef = useRef({ x: 0, y: 0 });
+      const canvasRef = useRef(null);
+
+      useEffect(() => {
+        if (!autoRotate || isDragging) return;
+        const timer = setInterval(() => setRotY(r => r + 0.025), 30);
+        return () => clearInterval(timer);
+      }, [autoRotate, isDragging]);
+
+      // Membangun jaring poligon permukaan balon 3D (spherical harmonics |Y_lm(theta, phi)|)
+      const meshData = useMemo(() => {
+        const uSteps = 44; // sudut azimuth theta (0..2pi)
+        const vSteps = 28; // sudut polar phi (0..pi)
+        const grid = [];
+
+        const evalOrbital = (theta, phi) => {
+          const sinP = Math.sin(phi);
+          const cosP = Math.cos(phi);
+          const cosT = Math.cos(theta);
+          const sinT = Math.sin(theta);
+          const sx = sinP * cosT;
+          const sy = sinP * sinT;
+          const sz = cosP;
+
+          let val = 1;
+          if (orbitalType === 's') {
+            val = 0.85;
+          } else if (orbitalType === 'p') {
+            // 2p_z: dua lobus balon atas & bawah
+            val = 1.25 * sz;
+          } else if (orbitalType === 'd') {
+            // 3d_xy: empat lobus balon menyilang (cloverleaf)
+            val = 2.15 * sx * sy;
+          } else if (orbitalType === 'f') {
+            // 4f_z(5z^2 - 3r^2): enam/delapan lobus balon kompleks
+            val = 1.45 * sz * (5 * sz * sz - 3);
+          }
+
+          const r = 82 * Math.abs(val);
+          const phase = val >= 0 ? 1 : -1;
+          return { x: r * sx, y: r * sy, z: r * sz, phase };
+        };
+
+        for (let iv = 0; iv <= vSteps; iv++) {
+          const phi = (Math.PI * iv) / vSteps;
+          const row = [];
+          for (let iu = 0; iu <= uSteps; iu++) {
+            const theta = (2 * Math.PI * iu) / uSteps;
+            row.push(evalOrbital(theta, phi));
+          }
+          grid.push(row);
+        }
+
+        const faces = [];
+        for (let iv = 0; iv < vSteps; iv++) {
+          for (let iu = 0; iu < uSteps; iu++) {
+            const p00 = grid[iv][iu];
+            const p10 = grid[iv][iu + 1];
+            const p11 = grid[iv + 1][iu + 1];
+            const p01 = grid[iv + 1][iu];
+
+            const ux = p10.x - p00.x, uy = p10.y - p00.y, uz = p10.z - p00.z;
+            const vx = p01.x - p00.x, vy = p01.y - p00.y, vz = p01.z - p00.z;
+            let nx = uy * vz - uz * vy;
+            let ny = uz * vx - ux * vz;
+            let nz = ux * vy - uy * vx;
+            const len = Math.hypot(nx, ny, nz) || 1;
+            nx /= len; ny /= len; nz /= len;
+
+            faces.push({
+              pts: [p00, p10, p11, p01],
+              normal: { x: nx, y: ny, z: nz },
+              phase: p00.phase
+            });
+          }
+        }
+        return faces;
+      }, [orbitalType]);
+
+      useEffect(() => {
+        const canvas = canvasRef.current;
+        if (!canvas) return;
+        const ctx = canvas.getContext('2d');
+        const w = canvas.width;
+        const h = canvas.height;
+        ctx.clearRect(0, 0, w, h);
+
+        ctx.strokeStyle = 'rgba(148, 163, 184, 0.22)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(w / 2, 18); ctx.lineTo(w / 2, h - 18);
+        ctx.moveTo(18, h / 2); ctx.lineTo(w - 18, h / 2);
+        ctx.stroke();
+
+        const cosY = Math.cos(rotY), sinY = Math.sin(rotY);
+        const cosX = Math.cos(rotX), sinX = Math.sin(rotX);
+
+        const project = (pt) => {
+          const x1 = pt.x * cosY - pt.z * sinY;
+          const z1 = pt.z * cosY + pt.x * sinY;
+          const y2 = pt.y * cosX - z1 * sinX;
+          const z2 = z1 * cosX + pt.y * sinX;
+          const scale = 300 / (300 + z2);
+          return { px: w / 2 + x1 * scale, py: h / 2 + y2 * scale, z: z2 };
+        };
+
+        const rotateNormal = (n) => {
+          const x1 = n.x * cosY - n.z * sinY;
+          const z1 = n.z * cosY + n.x * sinY;
+          const y2 = n.y * cosX - z1 * sinX;
+          const z2 = z1 * cosX + n.y * sinX;
+          return { x: x1, y: y2, z: z2 };
+        };
+
+        const light = { x: -0.45, y: -0.6, z: -0.66 };
+
+        const projectedFaces = meshData.map(face => {
+          const projPts = face.pts.map(project);
+          const avgZ = (projPts[0].z + projPts[1].z + projPts[2].z + projPts[3].z) * 0.25;
+          const rn = rotateNormal(face.normal);
+          const diffuse = Math.abs(rn.x * light.x + rn.y * light.y + rn.z * light.z);
+          const specular = Math.pow(diffuse, 8);
+          return { projPts, avgZ, diffuse, specular, phase: face.phase };
+        });
+
+        projectedFaces.sort((a, b) => b.avgZ - a.avgZ);
+
+        projectedFaces.forEach(f => {
+          const shade = 0.35 + 0.65 * f.diffuse;
+          const specBoost = Math.round(f.specular * 90);
+          let r, g, b;
+          if (f.phase > 0) {
+            r = Math.min(255, Math.round(14 * shade + specBoost));
+            g = Math.min(255, Math.round(185 * shade + specBoost));
+            b = Math.min(255, Math.round(245 * shade + specBoost));
+          } else {
+            r = Math.min(255, Math.round(175 * shade + specBoost));
+            g = Math.min(255, Math.round(85 * shade + specBoost));
+            b = Math.min(255, Math.round(247 * shade + specBoost));
+          }
+
+          ctx.beginPath();
+          ctx.moveTo(f.projPts[0].px, f.projPts[0].py);
+          ctx.lineTo(f.projPts[1].px, f.projPts[1].py);
+          ctx.lineTo(f.projPts[2].px, f.projPts[2].py);
+          ctx.lineTo(f.projPts[3].px, f.projPts[3].py);
+          ctx.closePath();
+
+          ctx.fillStyle = `rgba(${r}, ${g}, ${b}, ${opacity})`;
+          ctx.fill();
+          ctx.strokeStyle = `rgba(${r}, ${g}, ${b}, ${Math.min(1, opacity * 0.45)})`;
+          ctx.lineWidth = 0.4;
+          ctx.stroke();
+        });
+
+        ctx.fillStyle = '#fbbf24';
+        ctx.beginPath();
+        ctx.arc(w / 2, h / 2, 5.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+      }, [meshData, rotY, rotX, opacity]);
+
+      const handlePointerDown = (e) => {
+        setIsDragging(true);
+        setAutoRotate(false);
+        const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+        const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+        dragRef.current = { x: clientX, y: clientY };
+      };
+
+      const handlePointerMove = (e) => {
+        if (!isDragging) return;
+        const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+        const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+        const dx = clientX - dragRef.current.x;
+        const dy = clientY - dragRef.current.y;
+        dragRef.current = { x: clientX, y: clientY };
+        setRotY(r => r + dx * 0.012);
+        setRotX(r => Math.max(-1.4, Math.min(1.4, r + dy * 0.012)));
+      };
+
+      const handlePointerUp = () => setIsDragging(false);
+
+      const infoMap = {
+        s: { title: 'Orbital s (l = 0)', shape: '1 Balon Bola Simetris', orbitals: '1 orbital (mₗ = 0)', maxE: '2 elektron' },
+        p: { title: 'Orbital p (l = 1)', shape: '2 Balon Terpilin (Dumbbell)', orbitals: '3 orbital (mₗ = -1, 0, +1)', maxE: '6 elektron' },
+        d: { title: 'Orbital d (l = 2)', shape: '4 Balon Daun Semanggi (Cloverleaf)', orbitals: '5 orbital (mₗ = -2 s.d. +2)', maxE: '10 elektron' },
+        f: { title: 'Orbital f (l = 3)', shape: 'Multibalon Kompleks 3D', orbitals: '7 orbital (mₗ = -3 s.d. +3)', maxE: '14 elektron' }
+      };
+
+      return (
+        <div className="space-y-6">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="text-2xl font-extrabold">🎈 Visualisasi Balon Orbital 3D (s, p, d, f)</h2>
+              <p className="text-xs sm:text-sm text-slate-400">Representasi permukaan balon 3 dimensi ruang probabilitas elektron. Seret (drag) pada gambar untuk memutar sudut pandang!</p>
+            </div>
+            <button onClick={() => onEarnBadge('orbital')} className="px-4 py-2 rounded-xl bg-cyan-500 text-slate-950 font-bold text-xs">
+              Klaim Badge Orbital Explorer
+            </button>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
+            <div className={`lg:col-span-5 p-5 rounded-3xl border space-y-4 ${darkMode ? 'bg-slate-900/80 border-slate-800' : 'bg-white border-slate-200'}`}>
+              <div className="grid grid-cols-4 gap-2">
+                {['s', 'p', 'd', 'f'].map(t => (
+                  <button key={t} onClick={() => setOrbitalType(t)} className={`py-2.5 rounded-xl font-black text-sm uppercase ${orbitalType === t ? 'bg-gradient-to-r from-cyan-500 to-violet-600 text-white' : 'bg-slate-800 text-slate-300'}`}>
+                    {t}
+                  </button>
+                ))}
+              </div>
+              <div className="p-4 rounded-2xl bg-slate-950/70 border border-slate-800 space-y-1.5 text-xs">
+                <h3 className="text-base font-extrabold text-cyan-300">{infoMap[orbitalType].title}</h3>
+                <div><span className="text-slate-400">Bentuk Geometri:</span> <strong>{infoMap[orbitalType].shape}</strong></div>
+                <div><span className="text-slate-400">Jumlah Orbital:</span> <strong>{infoMap[orbitalType].orbitals}</strong></div>
+                <div><span className="text-slate-400">Kapasitas Maksimum:</span> <strong className="text-amber-300">{infoMap[orbitalType].maxE}</strong></div>
+              </div>
+              <div className="space-y-2 text-xs">
+                <div className="flex justify-between"><span>Rotasi Horizontal</span><span>{Math.round(((rotY % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI) * 57.3)}°</span></div>
+                <input type="range" min={0} max={6.28} step={0.05} value={((rotY % 6.28) + 6.28) % 6.28} onChange={(e) => { setAutoRotate(false); setRotY(Number(e.target.value)); }} className="w-full accent-cyan-400" />
+                <div className="flex justify-between"><span>Kepekatan Balon 3D</span><span>{Math.round(opacity * 100)}%</span></div>
+                <input type="range" min={0.45} max={1} step={0.05} value={opacity} onChange={(e) => setOpacity(Number(e.target.value))} className="w-full accent-violet-400" />
+              </div>
+              <button onClick={() => setAutoRotate(a => !a)} className="w-full py-2 rounded-xl bg-slate-800 text-xs font-bold">
+                {autoRotate ? '⏸ Hentikan Rotasi Otomatis' : '▶ Putar Otomatis 3D'}
+              </button>
+            </div>
+
+            <div className="lg:col-span-7 p-4 rounded-3xl bg-[#040814] border border-slate-800 flex flex-col items-center justify-center select-none">
+              <canvas
+                ref={canvasRef}
+                width={380}
+                height={340}
+                onMouseDown={handlePointerDown}
+                onMouseMove={handlePointerMove}
+                onMouseUp={handlePointerUp}
+                onMouseLeave={handlePointerUp}
+                onTouchStart={handlePointerDown}
+                onTouchMove={handlePointerMove}
+                onTouchEnd={handlePointerUp}
+                className="w-full max-w-md h-auto rounded-2xl cursor-grab active:cursor-grabbing"
+              />
+              <div className="flex flex-wrap justify-center gap-4 text-[11px] text-slate-400 mt-2">
+                <span className="flex items-center gap-1.5"><span className="w-3 h-3 rounded-full bg-cyan-400 inline-block shadow" /> Lobus Fase (+)</span>
+                <span className="flex items-center gap-1.5"><span className="w-3 h-3 rounded-full bg-purple-400 inline-block shadow" /> Lobus Fase (-)</span>
+                <span className="flex items-center gap-1.5"><span className="w-3 h-3 rounded-full bg-amber-400 inline-block shadow" /> Inti Atom</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    // ============================================================================
+    // 6. KALKULATOR EMPAT BILANGAN KUANTUM BERTAHAP
+    // ============================================================================
+    function QuantumNumberLab({ darkMode }) {
+      const [z, setZ] = useState(7);
+      const cfg = useMemo(() => computeElectronConfig(z, 0), [z]);
+      const q = cfg.quantumNumbers;
+      const subNames = ['s (sharp)', 'p (principal)', 'd (diffuse)', 'f (fundamental)'];
+
+      return (
+        <div className="space-y-6">
+          <div>
+            <h2 className="text-2xl font-extrabold">🎯 Kalkulator & Penjelasan Empat Bilangan Kuantum</h2>
+            <p className="text-xs sm:text-sm text-slate-400">Menentukan alamat unik elektron terakhir langkah demi langkah dengan konvensi konsisten (mₗ dari -l ke +l, spin +½ dahulu).</p>
+          </div>
+
+          <div className={`p-5 rounded-3xl border flex flex-wrap items-center justify-between gap-4 ${darkMode ? 'bg-slate-900/80 border-slate-800' : 'bg-white border-slate-200'}`}>
+            <div className="w-full sm:w-72">
+              <label className="text-xs font-bold text-slate-400">Pilih Unsur (Z = 1 s.d. 118)</label>
+              <select value={z} onChange={(e) => setZ(Number(e.target.value))} className="mt-1 w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-white text-xs font-bold">
+                {ELEMENTS.map(el => (
+                  <option key={el.z} value={el.z}>{el.z}. {el.name} ({el.symbol})</option>
+                ))}
+              </select>
+            </div>
+            <div className="text-xs space-y-1">
+              <div className="text-slate-400">Konfigurasi Elektron:</div>
+              <div className="font-mono font-black text-base text-cyan-400">{cfg.nobleGasConfig}</div>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className={`p-4 rounded-2xl border space-y-1.5 ${darkMode ? 'bg-slate-900/80 border-slate-800' : 'bg-white border-slate-200'}`}>
+              <span className="text-[11px] font-bold text-cyan-400">1. Bilangan Kuantum Utama (n)</span>
+              <div className="text-3xl font-black">n = {q.n}</div>
+              <p className="text-xs text-slate-400">Subkulit terakhir adalah <strong>{q.subshell}</strong>, sehingga nomor kulit utamanya adalah <strong>{q.n}</strong>.</p>
+            </div>
+            <div className={`p-4 rounded-2xl border space-y-1.5 ${darkMode ? 'bg-slate-900/80 border-slate-800' : 'bg-white border-slate-200'}`}>
+              <span className="text-[11px] font-bold text-blue-400">2. Bilangan Kuantum Azimut (l)</span>
+              <div className="text-3xl font-black">l = {q.l}</div>
+              <p className="text-xs text-slate-400">Subkulit bertipe <strong>{subNames[q.l]}</strong> memiliki nilai azimut <strong>l = {q.l}</strong>.</p>
+            </div>
+            <div className={`p-4 rounded-2xl border space-y-1.5 ${darkMode ? 'bg-slate-900/80 border-slate-800' : 'bg-white border-slate-200'}`}>
+              <span className="text-[11px] font-bold text-violet-400">3. Bilangan Kuantum Magnetik (mₗ)</span>
+              <div className="text-3xl font-black">mₗ = {q.ml > 0 ? `+${q.ml}` : q.ml}</div>
+              <p className="text-xs text-slate-400">Elektron ke-{q.electronIndexInSubshell} pada {q.subshell} jatuh tepat di kotak orbital <strong>mₗ = {q.ml > 0 ? `+${q.ml}` : q.ml}</strong>.</p>
+            </div>
+            <div className={`p-4 rounded-2xl border space-y-1.5 ${darkMode ? 'bg-slate-900/80 border-slate-800' : 'bg-white border-slate-200'}`}>
+              <span className="text-[11px] font-bold text-amber-400">4. Bilangan Kuantum Spin (mₛ)</span>
+              <div className="text-3xl font-black">mₛ = {q.ms}</div>
+              <p className="text-xs text-slate-400">Arah panah elektron terakhir menghadap ke <strong>{q.ms === '+½' ? 'atas (↑)' : 'bawah (↓)'}</strong> sehingga mₛ = {q.ms}.</p>
+            </div>
+          </div>
+
+          {cfg.lastSubshell && (
+            <div className={`p-5 rounded-3xl border space-y-3 ${darkMode ? 'bg-slate-900/80 border-slate-800' : 'bg-white border-slate-200'}`}>
+              <h3 className="text-sm font-extrabold">Visualisasi Subkulit Terakhir: {cfg.lastSubshell.id}{toSup(cfg.lastSubshell.count)}</h3>
+              <div className="flex flex-wrap gap-3">
+                {cfg.lastSubshell.boxes.map((box, idx) => (
+                  <div key={idx} className={`p-3 rounded-2xl border text-center ${box.lastElectron ? 'border-amber-400 bg-amber-500/15' : 'border-slate-700 bg-slate-950/70'}`}>
+                    <div className="w-12 h-12 rounded-xl border border-slate-600 flex items-center justify-center text-xl font-black bg-slate-900">
+                      <span className={box.lastElectron === 'up' ? 'text-amber-400 scale-125' : 'text-cyan-300'}>{box.up ? '↑' : ''}</span>
+                      <span className={box.lastElectron === 'down' ? 'text-amber-400 scale-125' : 'text-rose-400'}>{box.down ? '↓' : ''}</span>
+                    </div>
+                    <div className="text-xs font-mono font-bold mt-1">mₗ = {box.ml > 0 ? `+${box.ml}` : box.ml}</div>
+                    {box.lastElectron && <span className="text-[10px] font-bold text-amber-300 block">Elektron Terakhir</span>}
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    // ============================================================================
+    // 7. GAME CENTER (12 MINI-GAME EDUKATIF INTERAKTIF)
+    // ============================================================================
+    const GAMES_LIST = [
+      { id: 'bohr_builder', title: '1. Bohr Builder', badge: 'bohr', desc: 'Tebak konfigurasi kulit K, L, M unsur.' },
+      { id: 'config_race', title: '2. Electron Config Race', badge: 'config_master', desc: 'Cocokkan konfigurasi elektron dengan cepat.' },
+      { id: 'aufbau_master', title: '3. Aufbau Master', badge: 'aufbau', desc: 'Bandingkan tingkat energi dua subkulit.' },
+      { id: 'pauli_guardian', title: '4. Pauli Guardian', badge: 'pauli', desc: 'Deteksi pelanggaran asas larangan Pauli.' },
+      { id: 'hund_challenge', title: '5. Hund Challenge', badge: 'hund', desc: 'Hitung elektron tidak berpasangan.' },
+      { id: 'orbital_match', title: '6. Orbital Match', badge: 'orbital', desc: 'Kapasitas maksimum subkulit s, p, d, f.' },
+      { id: 'qnum_quest', title: '7. Quantum Number Quest', badge: 'quantum_num', desc: 'Tentukan bilangan kuantum elektron terakhir.' },
+      { id: 'electron_memory', title: '8. Electron Memory', badge: 'config_master', desc: 'Identifikasi unsur dari notasi gas mulia.' },
+      { id: 'orbital_puzzle', title: '9. Orbital Puzzle', badge: 'orbital', desc: 'Jumlah kotak orbital per subkulit.' },
+      { id: 'config_detective', title: '10. Config Detective', badge: 'aufbau', desc: 'Temukan konfigurasi ion transisi yang benar.' },
+      { id: 'escape_room', title: '11. Quantum Escape Room', badge: 'quantum_num', desc: 'Pecahkan kode kunci pintu laboratorium.' },
+      { id: 'final_boss', title: '12. Final Boss: Quantum Master', badge: 'config_master', desc: 'Tantangan komprehensif tingkat lanjut.' }
+    ];
+
+    function generateGameChallenge(gameId) {
+      const pool = {
+        bohr_builder: [
+          { q: 'Konfigurasi kulit Bohr untuk Kalsium (Z = 20) adalah...', opts: ['2, 8, 8, 2', '2, 8, 10', '2, 18', '2, 8, 9, 1'], ans: 0 },
+          { q: 'Konfigurasi kulit Bohr untuk Klorin (Z = 17) adalah...', opts: ['2, 8, 7', '2, 7, 8', '2, 8, 8', '2, 15'], ans: 0 }
+        ],
+        config_race: [
+          { q: 'Konfigurasi elektron atom Natrium (Z = 11) adalah...', opts: ['1s² 2s² 2p⁶ 3s¹', '1s² 2s² 2p⁵ 3s²', '1s² 2s² 2p⁶ 3p¹', '1s² 2s² 3s² 2p⁵'], ans: 0 },
+          { q: 'Konfigurasi elektron keadaan dasar Tembaga (₂₉Cu) adalah...', opts: ['[Ar] 4s¹ 3d¹⁰', '[Ar] 4s² 3d⁹', '[Ar] 3d¹⁰', '[Ar] 4s² 3d¹⁰'], ans: 0 }
+        ],
+        aufbau_master: [
+          { q: 'Manakah subkulit yang memiliki tingkat energi lebih rendah?', opts: ['4s', '3d', '4p', '4d'], ans: 0 },
+          { q: 'Setelah subkulit 6s terisi penuh, elektron mengisi subkulit...', opts: ['4f', '5d', '6p', '5f'], ans: 0 }
+        ],
+        pauli_guardian: [
+          { q: 'Diagram orbital manakah yang MELANGGAR prinsip larangan Pauli?', opts: ['[ ↑↑ ]', '[ ↑↓ ]', '[ ↑  ]', '[ ↓  ]'], ans: 0 },
+          { q: 'Dua elektron dalam satu orbital harus berbeda dalam hal...', opts: ['Bilangan kuantum spin (mₛ)', 'Bilangan kuantum utama (n)', 'Bilangan kuantum azimut (l)', 'Bilangan kuantum magnetik (mₗ)'], ans: 0 }
+        ],
+        hund_challenge: [
+          { q: 'Berapa jumlah elektron tidak berpasangan pada atom Oksigen (₈O = 1s² 2s² 2p⁴)?', opts: ['2 elektron', '4 elektron', '0 elektron', '1 elektron'], ans: 0 },
+          { q: 'Berapa jumlah elektron tidak berpasangan pada atom Kromium (₂₄Cr = [Ar] 4s¹ 3d⁵)?', opts: ['6 elektron', '4 elektron', '5 elektron', '2 elektron'], ans: 0 }
+        ],
+        orbital_match: [
+          { q: 'Kapasitas maksimum elektron pada subkulit f (l = 3) adalah...', opts: ['14 elektron', '10 elektron', '6 elektron', '7 elektron'], ans: 0 },
+          { q: 'Subkulit d memiliki jumlah orbital sebanyak...', opts: ['5 orbital', '3 orbital', '7 orbital', '10 orbital'], ans: 0 }
+        ],
+        qnum_quest: [
+          { q: 'Nilai bilangan kuantum azimut (l) untuk elektron pada subkulit 3d adalah...', opts: ['l = 2', 'l = 3', 'l = 1', 'l = 0'], ans: 0 },
+          { q: 'Jika n = 3 dan l = 1, maka nilai mₗ yang TIDAK mungkin adalah...', opts: ['+2', '-1', '0', '+1'], ans: 0 }
+        ],
+        electron_memory: [
+          { q: 'Unsur netral dengan konfigurasi [Ne] 3s² 3p⁵ adalah...', opts: ['Klorin (₁₇Cl)', 'Sulfur (₁₆S)', 'Argon (₁₈Ar)', 'Fluorin (₉F)'], ans: 0 },
+          { q: 'Unsur netral dengan konfigurasi [Ar] 4s² adalah...', opts: ['Kalsium (₂₀Ca)', 'Kalium (₁₉K)', 'Magnesium (₁₂Mg)', 'Skandium (₂₁Sc)'], ans: 0 }
+        ],
+        orbital_puzzle: [
+          { q: 'Total jumlah orbital pada kulit ke-3 (n = 3, terdiri dari 3s, 3p, 3d) adalah...', opts: ['9 orbital', '3 orbital', '18 orbital', '4 orbital'], ans: 0 },
+          { q: 'Bentuk geometris orbital p digambarkan sebagai...', opts: ['Dua lobus (dumbbell)', 'Bola simetris', 'Empat lobus', 'Lingkaran datar'], ans: 0 }
+        ],
+        config_detective: [
+          { q: 'Konfigurasi ion Zn²⁺ (Z = 30) yang tepat adalah...', opts: ['[Ar] 3d¹⁰', '[Ar] 4s² 3d⁸', '[Ar] 4s¹ 3d⁹', '[Ar] 3d⁸'], ans: 0 },
+          { q: 'Ion X²⁻ memiliki konfigurasi 1s² 2s² 2p⁶. Nomor atom unsur X adalah...', opts: ['8 (Oksigen)', '10 (Neon)', '12 (Magnesium)', '6 (Karbon)'], ans: 0 }
+        ],
+        escape_room: [
+          { q: 'KODE PINTU: Masukkan digit [n][l] untuk elektron terakhir ₄₅Rh ([Kr] 5s¹ 4d⁸)!', opts: ['42 (n=4, l=2)', '50 (n=5, l=0)', '43 (n=4, l=3)', '32 (n=3, l=2)'], ans: 0 }
+        ],
+        final_boss: [
+          { q: 'FINAL BOSS: Manakah set bilangan kuantum (n, l, mₗ, mₛ) yang VALID untuk satu elektron?', opts: ['(3, 2, -2, -½)', '(2, 2, 0, +½)', '(3, 1, +2, -½)', '(1, 0, +1, +½)'], ans: 0 }
+        ]
+      };
+      const items = pool[gameId] || pool.bohr_builder;
+      return items[Math.floor(Math.random() * items.length)];
+    }
+
+    function GameCenter({ darkMode, onReward, completedGames, onMarkGameDone }) {
+      const [activeGame, setActiveGame] = useState(null);
+      const [challenge, setChallenge] = useState(null);
+      const [resultMsg, setResultMsg] = useState(null);
+
+      const launchGame = (game) => {
+        setActiveGame(game);
+        setChallenge(generateGameChallenge(game.id));
+        setResultMsg(null);
+      };
+
+      return (
+        <div className="space-y-6">
+          <div>
+            <h2 className="text-2xl font-extrabold">🎮 Quantum Game Center (12 Arena Tantangan)</h2>
+            <p className="text-xs sm:text-sm text-slate-400">Selesaikan setiap permainan edukatif untuk mengumpulkan XP, Koin, dan Badge khusus!</p>
+          </div>
+
+          {activeGame && challenge && (
+            <div className="p-6 rounded-3xl bg-gradient-to-br from-indigo-950 via-slate-900 to-cyan-950 border border-cyan-400/40 text-white space-y-4 shadow-2xl">
+              <div className="flex items-center justify-between">
+                <span className="px-3 py-1 rounded-full bg-cyan-500/20 text-cyan-300 text-xs font-bold">{activeGame.title}</span>
+                <button onClick={() => setActiveGame(null)} className="text-xs text-slate-400 hover:text-white">✕ Tutup Arena</button>
+              </div>
+              <h3 className="text-base sm:text-lg font-extrabold">{challenge.q}</h3>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {challenge.opts.map((opt, idx) => (
+                  <button
+                    key={idx}
+                    disabled={resultMsg !== null}
+                    onClick={() => {
+                      if (idx === challenge.ans) {
+                        setResultMsg({ ok: true, text: '🎉 Jawaban Benar! +75 XP & +30 Koin.' });
+                        onReward(75, 30, activeGame.badge);
+                        onMarkGameDone(activeGame.id);
+                      } else {
+                        setResultMsg({ ok: false, text: `❌ Kurang tepat. Jawaban yang benar: ${challenge.opts[challenge.ans]}` });
+                      }
+                    }}
+                    className="p-3.5 rounded-2xl bg-white/5 hover:bg-cyan-500/20 border border-white/10 text-left text-xs sm:text-sm font-bold transition"
+                  >
+                    {String.fromCharCode(65 + idx)}. {opt}
+                  </button>
+                ))}
+              </div>
+              {resultMsg && (
+                <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
+                  <span className={`text-xs font-bold ${resultMsg.ok ? 'text-emerald-300' : 'text-rose-300'}`}>{resultMsg.text}</span>
+                  <button onClick={() => launchGame(activeGame)} className="px-4 py-2 rounded-xl bg-cyan-500 text-slate-950 font-bold text-xs">Soal Berikutnya →</button>
+                </div>
+              )}
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            {GAMES_LIST.map(g => {
+              const done = completedGames.includes(g.id);
+              return (
+                <div key={g.id} className={`p-4 rounded-2xl border flex flex-col justify-between ${darkMode ? 'bg-slate-900/80 border-slate-800' : 'bg-white border-slate-200'}`}>
+                  <div>
+                    <div className="flex items-center justify-between">
+                      <h4 className="font-extrabold text-sm">{g.title}</h4>
+                      {done && <span className="text-xs font-bold text-emerald-400">✓ Selesai</span>}
+                    </div>
+                    <p className="text-xs text-slate-400 mt-1">{g.desc}</p>
+                  </div>
+                  <button onClick={() => launchGame(g)} className="mt-4 w-full py-2 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 text-white font-bold text-xs">
+                    Mainkan Sekarang
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      );
+    }
+
+    // ============================================================================
+    // 8. PUSAT KUIS, EVALUASI & SERTIFIKAT PENYELESAIAN
+    // ============================================================================
+    function QuizCenter({ darkMode, quizBank, user, onCompleteQuiz, quizHistory }) {
+      const [started, setStarted] = useState(false);
+      const [mode, setMode] = useState('Latihan');
+      const [answers, setAnswers] = useState({});
+      const [submitted, setSubmitted] = useState(false);
+      const [lastResult, setLastResult] = useState(null);
+
+      const handleSubmit = () => {
+        let correct = 0;
+        quizBank.forEach((q, idx) => {
+          if (answers[idx] === q.answer) correct++;
+        });
+        const score = Math.round((correct / quizBank.length) * 100);
+        const res = { mode, score, correct, total: quizBank.length, date: new Date().toLocaleDateString('id-ID') };
+        setLastResult(res);
+        setSubmitted(true);
+        onCompleteQuiz(res);
+      };
+
+      return (
+        <div className="space-y-6">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="text-2xl font-extrabold">📝 Pusat Kuis, Evaluasi & Sertifikat</h2>
+              <p className="text-xs sm:text-sm text-slate-400">Uji pemahamanmu dari level kognitif C1 hingga analisis HOTS C4.</p>
+            </div>
+            {!started && (
+              <div className="flex gap-2">
+                {['Latihan', 'Kuis', 'Ujian', 'Remedial'].map(m => (
+                  <button key={m} onClick={() => { setMode(m); setAnswers({}); setSubmitted(false); setStarted(true); }} className="px-3.5 py-2 rounded-xl bg-cyan-500 text-slate-950 font-bold text-xs">
+                    Mulai {m}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {started ? (
+            <div className="space-y-4">
+              <div className="flex items-center justify-between">
+                <span className="px-3 py-1 rounded-full bg-violet-500/20 text-violet-300 text-xs font-bold">Mode: {mode}</span>
+                <button onClick={() => setStarted(false)} className="text-xs text-slate-400">← Kembali</button>
+              </div>
+
+              {quizBank.map((q, idx) => (
+                <div key={q.id} className={`p-5 rounded-2xl border space-y-3 ${darkMode ? 'bg-slate-900/80 border-slate-800' : 'bg-white border-slate-200'}`}>
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="font-bold text-cyan-400">Soal {idx + 1} • {q.topic}</span>
+                    <span className="px-2 py-0.5 rounded bg-slate-800 text-amber-300 font-bold">{q.level}</span>
+                  </div>
+                  <p className="text-sm font-bold">{q.question}</p>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    {q.options.map((opt, oIdx) => {
+                      const selected = answers[idx] === oIdx;
+                      let style = selected ? 'border-cyan-400 bg-cyan-500/20' : 'border-slate-800 bg-slate-950/60';
+                      if (submitted) {
+                        if (oIdx === q.answer) style = 'border-emerald-400 bg-emerald-500/20 text-emerald-200';
+                        else if (selected) style = 'border-rose-400 bg-rose-500/20 text-rose-200';
+                      }
+                      return (
+                        <button key={oIdx} disabled={submitted} onClick={() => setAnswers(a => ({ ...a, [idx]: oIdx }))} className={`p-3 rounded-xl border text-left text-xs font-semibold ${style}`}>
+                          {String.fromCharCode(65 + oIdx)}. {opt}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  {submitted && (
+                    <div className="p-3 rounded-xl bg-slate-950 text-xs text-slate-300 border border-slate-800">
+                      💡 <strong>Pembahasan:</strong> {q.explanation}
+                    </div>
+                  )}
+                </div>
+              ))}
+
+              {!submitted ? (
+                <button onClick={handleSubmit} className="w-full py-3 rounded-2xl bg-gradient-to-r from-emerald-500 to-cyan-500 text-slate-950 font-black text-sm">
+                  Kirim & Nilai Otomatis
+                </button>
+              ) : lastResult && (
+                <div className="p-6 rounded-3xl bg-gradient-to-r from-indigo-950 to-cyan-950 border border-amber-400/50 text-white space-y-3 text-center">
+                  <div className="text-3xl font-black text-amber-300">Skor Akhir: {lastResult.score} / 100</div>
+                  <p className="text-xs text-slate-300">Benar {lastResult.correct} dari {lastResult.total} soal pada mode {lastResult.mode}.</p>
+                  {lastResult.score >= 75 && (
+                    <div className="p-4 rounded-2xl bg-white/10 border border-amber-300/40 max-w-md mx-auto">
+                      <div className="text-xs uppercase tracking-widest text-amber-300 font-bold">🏅 Sertifikat Kelulusan Quantum Lab</div>
+                      <div className="text-lg font-black mt-1">{user.name}</div>
+                      <div className="text-[11px] text-slate-300">Telah menyelesaikan evaluasi {lastResult.mode} Konfigurasi Elektron & Bilangan Kuantum.</div>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          ) : (
+            <div className={`p-5 rounded-3xl border space-y-3 ${darkMode ? 'bg-slate-900/80 border-slate-800' : 'bg-white border-slate-200'}`}>
+              <h3 className="text-sm font-extrabold">Riwayat Nilai Evaluasi</h3>
+              {quizHistory.map((h, i) => (
+                <div key={i} className="p-3 rounded-xl bg-slate-950/60 border border-slate-800 flex items-center justify-between text-xs">
+                  <span><strong>{h.mode}</strong> • {h.date} ({h.correct}/{h.total} benar)</span>
+                  <span className="font-black text-cyan-400">Nilai: {h.score}</span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    // ============================================================================
+    // 9. QUANTUM AI TUTOR
+    // ============================================================================
+    function QuantumAITutor({ darkMode }) {
+      const [messages, setMessages] = useState([
+        { role: 'ai', text: 'Halo Quantum Explorer! Saya Quantum AI Tutor. Tanyakan konfigurasi elektron unsur apa pun (misal: "Konfigurasi Fe" atau "Bilangan kuantum N"), prinsip Aufbau, Pauli, atau aturan Hund!' }
+      ]);
+      const [input, setInput] = useState('');
+
+      const generateReply = (promptText) => {
+        const q = promptText.toLowerCase();
+        const foundEl = ELEMENTS.find(el =>
+          q.includes(` ${el.symbol.toLowerCase()} `) ||
+          q.endsWith(` ${el.symbol.toLowerCase()}`) ||
+          q.includes(el.name.toLowerCase())
+        );
+
+        if (foundEl) {
+          const cfg = computeElectronConfig(foundEl.z, 0);
+          return `Untuk unsur ${foundEl.name} (${foundEl.symbol}, Z = ${foundEl.z}):\n• Konfigurasi lengkap: ${cfg.fullConfig}\n• Singkatan gas mulia: ${cfg.nobleGasConfig}\n• Kulit Bohr: ${cfg.bohrShells.map(s => s.count).join(', ')}\n• 4 Bilangan Kuantum elektron terakhir (${cfg.quantumNumbers.subshell}): n = ${cfg.quantumNumbers.n}, l = ${cfg.quantumNumbers.l}, mₗ = ${cfg.quantumNumbers.ml}, mₛ = ${cfg.quantumNumbers.ms}.${cfg.exception ? `\n⚡ Catatan khusus: ${cfg.exception.reason}` : ''}`;
+        }
+        if (q.includes('aufbau')) {
+          return 'Prinsip Aufbau menyatakan elektron mengisi orbital mulai dari tingkat energi terendah ke tertinggi: 1s → 2s → 2p → 3s → 3p → 4s → 3d → 4p → 5s → 4d → 5p. Subkulit 4s diisi lebih dulu daripada 3d karena nilai (n + l) 4s = 4 lebih kecil dari 3d = 5.';
+        }
+        if (q.includes('pauli')) {
+          return 'Asas Larangan Pauli menyatakan bahwa tidak ada dua elektron dalam satu atom yang boleh memiliki keempat bilangan kuantum yang sama. Artinya, satu kotak orbital maksimal diisi 2 elektron dengan arah spin berlawanan [↑↓].';
+        }
+        if (q.includes('hund')) {
+          return 'Aturan Hund: Pada orbital-orbital dengan tingkat energi sama (seperti 3 kotak pada p atau 5 kotak pada d), elektron masuk satu per satu dengan spin sejajar terlebih dahulu [↑][↑][↑] sebelum mulai berpasangan.';
+        }
+        return 'Petunjuk langkah menentukan bilangan kuantum:\n1. Tulis konfigurasi elektron atom netral/ion.\n2. Perhatikan subkulit terakhir (misal 2p³ → n = 2, l = 1).\n3. Gambar kotak orbital dari mₗ = -l sampai +l dan isi elektron sesuai aturan Hund.\n4. Posisi kotak & arah panah elektron terakhir menentukan mₗ dan mₛ!';
+      };
+
+      const handleSend = () => {
+        if (!input.trim()) return;
+        setMessages(m => [...m, { role: 'user', text: input }, { role: 'ai', text: generateReply(input) }]);
+        setInput('');
+      };
+
+      return (
+        <div className="space-y-4">
+          <div>
+            <h2 className="text-2xl font-extrabold">🤖 Quantum AI Tutor</h2>
+            <p className="text-xs sm:text-sm text-slate-400">Asisten belajar kimia SMA interaktif untuk memandu konfigurasi elektron & bilangan kuantum.</p>
+          </div>
+          <div className={`p-5 rounded-3xl border space-y-4 ${darkMode ? 'bg-slate-900/80 border-slate-800' : 'bg-white border-slate-200'}`}>
+            <div className="h-80 overflow-y-auto space-y-3 pr-1">
+              {messages.map((m, idx) => (
+                <div key={idx} className={`p-3.5 rounded-2xl text-xs whitespace-pre-line leading-relaxed max-w-2xl ${m.role === 'ai' ? 'bg-cyan-500/15 border border-cyan-500/30 text-cyan-100' : 'bg-violet-600 text-white ml-auto'}`}>
+                  {m.text}
+                </div>
+              ))}
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {['Konfigurasi Kromium', 'Jelaskan Prinsip Aufbau', 'Jelaskan Aturan Hund', 'Konfigurasi Nitrogen'].map(s => (
+                <button key={s} onClick={() => setInput(s)} className="px-3 py-1 rounded-full bg-slate-800 text-xs text-cyan-300 font-semibold">{s}</button>
+              ))}
+            </div>
+            <div className="flex gap-2">
+              <input
+                value={input}
+                onChange={(e) => setInput(e.target.value)}
+                onKeyDown={(e) => e.key === 'Enter' && handleSend()}
+                placeholder="Ketik pertanyaan kimia atau nama unsur..."
+                className="flex-1 px-4 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-xs focus:outline-none focus:border-cyan-400"
+              />
+              <button onClick={handleSend} className="px-4 py-2.5 rounded-xl bg-cyan-500 text-slate-950 font-bold text-xs">Kirim ➤</button>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    // ============================================================================
+    // 10. DASHBOARD GURU, ANALITIK, MANAJEMEN KELAS & MODE PROYEKTOR
+    // ============================================================================
+    function TeacherDashboard({ darkMode, students, setStudents }) {
+      const [subTab, setSubTab] = useState('analytics');
+      const [newStudentName, setNewStudentName] = useState('');
+      const [projZ, setProjZ] = useState(26);
+      const projCfg = useMemo(() => computeElectronConfig(projZ, 0), [projZ]);
+
+      const exportCSV = () => {
+        const header = 'ID,Nama,Kelas,XP,Rata-rata Nilai,Progress (%),Materi Perlu Remedial\n';
+        const rows = students.map(s => `${s.id},"${s.name}","${s.kelas}",${s.xp},${s.avgScore},${s.progress},"${s.weakTopic}"`).join('\n');
+        const blob = new Blob([header + rows], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'Laporan_Quantum_Lab_Chemistry.csv';
+        a.click();
+      };
+
+      return (
+        <div className="space-y-6">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="text-2xl font-extrabold">👩‍🏫 Dashboard Guru & Analitik Pembelajaran</h2>
+              <p className="text-xs sm:text-sm text-slate-400">Kelola kelas, pantau hasil belajar, unduh laporan CSV, dan gunakan Mode Presentasi Proyektor.</p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <button onClick={() => setSubTab('analytics')} className={`px-3.5 py-2 rounded-xl text-xs font-bold ${subTab === 'analytics' ? 'bg-cyan-500 text-slate-950' : 'bg-slate-800 text-slate-300'}`}>Analitik & Laporan</button>
+              <button onClick={() => setSubTab('students')} className={`px-3.5 py-2 rounded-xl text-xs font-bold ${subTab === 'students' ? 'bg-cyan-500 text-slate-950' : 'bg-slate-800 text-slate-300'}`}>Manajemen Siswa</button>
+              <button onClick={() => setSubTab('projector')} className={`px-3.5 py-2 rounded-xl text-xs font-bold ${subTab === 'projector' ? 'bg-amber-400 text-slate-950' : 'bg-slate-800 text-slate-300'}`}>📽️ Mode Proyektor Kelas</button>
+            </div>
+          </div>
+
+          {subTab === 'analytics' && (
+            <div className="space-y-5">
+              <div className="flex justify-end gap-2">
+                <button onClick={exportCSV} className="px-4 py-2 rounded-xl bg-emerald-500 text-slate-950 font-bold text-xs">⬇ Unduh Laporan Excel (CSV)</button>
+                <button onClick={() => window.print()} className="px-4 py-2 rounded-xl bg-slate-800 text-white font-bold text-xs">🖨️ Cetak / PDF</button>
+              </div>
+
+              <div className={`p-5 rounded-3xl border space-y-3 ${darkMode ? 'bg-slate-900/80 border-slate-800' : 'bg-white border-slate-200'}`}>
+                <h3 className="text-sm font-extrabold mb-2">Rekap Capaian Nilai & Progress Belajar Siswa</h3>
+                {students.map(s => (
+                  <div key={s.id} className="space-y-1">
+                    <div className="flex justify-between text-xs font-bold">
+                      <span>{s.name} ({s.kelas})</span>
+                      <span className="text-cyan-400">Nilai: {s.avgScore} • Progress: {s.progress}%</span>
+                    </div>
+                    <div className="w-full h-2.5 bg-slate-800 rounded-full overflow-hidden">
+                      <div className="h-full bg-gradient-to-r from-cyan-400 to-violet-500" style={{ width: `${s.avgScore}%` }} />
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              <div className={`p-5 rounded-3xl border space-y-2 ${darkMode ? 'bg-slate-900/80 border-slate-800' : 'bg-white border-slate-200'}`}>
+                <h3 className="text-sm font-extrabold text-amber-400">Daftar Siswa Membutuhkan Remedial (Nilai &lt; 75)</h3>
+                {students.filter(s => s.avgScore < 75).map(s => (
+                  <div key={s.id} className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 flex justify-between text-xs">
+                    <span><strong>{s.name}</strong> ({s.kelas}) — Topik lemah: <em>{s.weakTopic}</em></span>
+                    <span className="font-bold text-rose-400">Nilai: {s.avgScore}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {subTab === 'students' && (
+            <div className={`p-5 rounded-3xl border space-y-4 ${darkMode ? 'bg-slate-900/80 border-slate-800' : 'bg-white border-slate-200'}`}>
+              <div className="flex gap-2">
+                <input
+                  value={newStudentName}
+                  onChange={(e) => setNewStudentName(e.target.value)}
+                  placeholder="Tambah nama siswa baru..."
+                  className="flex-1 px-4 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs"
+                />
+                <button
+                  onClick={() => {
+                    if (!newStudentName.trim()) return;
+                    setStudents(prev => [...prev, { id: `S0${prev.length + 1}`, name: newStudentName, kelas: 'XI MIPA 1', xp: 100, avgScore: 80, progress: 30, weakTopic: '-' }]);
+                    setNewStudentName('');
+                  }}
+                  className="px-4 py-2 rounded-xl bg-cyan-500 text-slate-950 font-bold text-xs"
+                >
+                  + Tambah Siswa
+                </button>
+              </div>
+              <div className="divide-y divide-slate-800">
+                {students.map(s => (
+                  <div key={s.id} className="py-3 flex items-center justify-between text-xs">
+                    <div><strong>{s.name}</strong> • {s.kelas} • ⚡ {s.xp} XP</div>
+                    <span className="font-bold text-cyan-400">Rata-rata: {s.avgScore}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {subTab === 'projector' && (
+            <div className="p-6 sm:p-8 rounded-3xl bg-[#040814] border-2 border-cyan-400/50 text-white space-y-5">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <span className="px-3 py-1 rounded-full bg-amber-400 text-slate-950 font-black text-xs">MODE PRESENTASI LAYAR PROYEKTOR</span>
+                <select value={projZ} onChange={(e) => setProjZ(Number(e.target.value))} className="px-4 py-2 rounded-xl bg-slate-900 border border-cyan-400 text-sm font-bold">
+                  {ELEMENTS.map(el => (
+                    <option key={el.z} value={el.z}>{el.z}. {el.name} ({el.symbol})</option>
+                  ))}
+                </select>
+              </div>
+              <div className="text-center space-y-2 py-4">
+                <div className="text-4xl sm:text-5xl font-black text-cyan-300">{projCfg.element.name} ({projCfg.element.symbol}) • Z = {projZ}</div>
+                <div className="text-xl sm:text-2xl font-mono font-bold text-amber-300">{projCfg.fullConfig}</div>
+                <div className="text-sm text-slate-300">
+                  Bilangan Kuantum Elektron Terakhir: <strong>n = {projCfg.quantumNumbers.n}, l = {projCfg.quantumNumbers.l}, mₗ = {projCfg.quantumNumbers.ml}, mₛ = {projCfg.quantumNumbers.ms}</strong>
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    // ============================================================================
+    // 11. PROFIL PENGEMBANG APLIKASI
+    // ============================================================================
+    function DeveloperProfileView({ photoUrl, setPhotoUrl, logoUrl, setLogoUrl, onBackHome }) {
+      const [tempPhoto, setTempPhoto] = useState('');
+      const [tempLogo, setTempLogo] = useState('');
+
+      return (
+        <div
+          className="min-h-screen bg-[#0c0d36] text-white p-4 sm:p-8 flex flex-col justify-center"
+          style={{
+            backgroundImage: 'radial-gradient(rgba(99, 102, 241, 0.28) 1.5px, transparent 1.5px)',
+            backgroundSize: '24px 24px'
+          }}
+        >
+          <div className="max-w-5xl w-full mx-auto space-y-6">
+            <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 rounded-2xl bg-[#191b4b]/90 border border-indigo-400/25 shadow-xl backdrop-blur">
+              <div className="flex items-center gap-3">
+                <div className="w-9 h-9 rounded-xl bg-amber-400 text-slate-950 flex items-center justify-center font-black shadow">📋</div>
+                <span className="font-extrabold tracking-wide text-sm sm:text-base text-cyan-300 uppercase">
+                  PROFIL PENGEMBANG APLIKASI
+                </span>
+              </div>
+              <div className="px-4 py-1.5 rounded-full bg-[#242763] border border-indigo-300/20 text-xs font-semibold text-indigo-200">
+                MPI Kimia Interaktif • 2026
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
+              <div className="lg:col-span-4 flex flex-col items-center space-y-5">
+                <div className="relative">
+                  <div className="w-48 h-48 sm:w-56 sm:h-56 rounded-full p-1.5 bg-gradient-to-tr from-cyan-400 via-blue-500 to-purple-500 shadow-2xl shadow-cyan-500/20">
+                    <img
+                      src={photoUrl}
+                      alt="Zainal Abidin, S.Pd."
+                      onError={(e) => { e.currentTarget.src = 'https://placehold.co/300x300/1e293b/38bdf8?text=Zainal+Abidin'; }}
+                      className="w-full h-full object-cover rounded-full bg-slate-200"
+                    />
+                  </div>
+                  <div className="absolute bottom-3 right-3 w-10 h-10 rounded-full bg-emerald-500 border-4 border-[#0c0d36] flex items-center justify-center text-slate-950 font-black shadow-lg">✓</div>
+                </div>
+
+                <div className="w-full max-w-xs px-4 py-3.5 rounded-2xl bg-[#191b4b]/90 border border-indigo-400/25 flex items-center gap-3.5 shadow-lg">
+                  <div className="w-11 h-11 rounded-xl bg-white p-1 shrink-0 flex items-center justify-center overflow-hidden">
+                    <img
+                      src={logoUrl}
+                      alt="Logo Sekolah"
+                      onError={(e) => { e.currentTarget.src = 'https://placehold.co/100x100/1e293b/fbbf24?text=SMAN'; }}
+                      className="w-full h-full object-contain"
+                    />
+                  </div>
+                  <div>
+                    <span className="text-[10px] font-extrabold uppercase tracking-wider text-cyan-300 block">INSTANSI PENDIDIKAN</span>
+                    <span className="text-xs sm:text-sm font-extrabold text-white">SMA Negeri Unggul Pidie Jaya</span>
+                  </div>
+                </div>
+              </div>
+
+              <div className="lg:col-span-8 space-y-5">
+                <div className="p-6 sm:p-7 rounded-3xl bg-[#191b4b]/90 border border-indigo-400/25 shadow-xl space-y-5">
+                  <div>
+                    <span className="inline-block px-3.5 py-1 rounded-full bg-cyan-500/15 border border-cyan-400/30 text-cyan-300 text-xs font-bold mb-2.5">
+                      Guru Mata Pelajaran Kimia
+                    </span>
+                    <h1 className="text-2xl sm:text-4xl font-black tracking-tight text-white">Zainal Abidin, S.Pd.</h1>
+                    <p className="text-sm text-indigo-200 mt-1">SMA Negeri Unggul Pidie Jaya • Kabupaten Pidie Jaya, Aceh</p>
+                  </div>
+
+                  <div className="p-4 sm:p-5 rounded-2xl bg-gradient-to-r from-[#17365d] via-[#282b6e] to-[#3b2667] border border-cyan-400/25">
+                    <span className="text-[11px] font-extrabold uppercase tracking-wider text-cyan-300 block mb-1">TAGLINE INOVASI</span>
+                    <p className="text-base sm:text-lg font-extrabold italic text-amber-300">"Inovasi Digital untuk Kemajuan Pendidikan Indonesia."</p>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                    <div className="p-3.5 rounded-2xl bg-[#111338] border border-indigo-400/20 flex items-center gap-3">
+                      <div className="w-10 h-10 rounded-xl bg-cyan-500/15 text-cyan-300 flex items-center justify-center shrink-0">🏫</div>
+                      <div>
+                        <span className="text-[11px] text-indigo-300 block">Unit Kerja</span>
+                        <strong className="text-xs sm:text-sm text-white">SMA Negeri Unggul Pidie Jaya</strong>
+                      </div>
+                    </div>
+                    <div className="p-3.5 rounded-2xl bg-[#111338] border border-indigo-400/20 flex items-center gap-3">
+                      <div className="w-10 h-10 rounded-xl bg-purple-500/15 text-purple-300 flex items-center justify-center shrink-0">📍</div>
+                      <div>
+                        <span className="text-[11px] text-indigo-300 block">Wilayah</span>
+                        <strong className="text-xs sm:text-sm text-white">Kabupaten Pidie Jaya, Aceh</strong>
+                      </div>
+                    </div>
+                    <div className="p-3.5 rounded-2xl bg-[#111338] border border-indigo-400/20 flex items-center gap-3">
+                      <div className="w-10 h-10 rounded-xl bg-emerald-500/15 text-emerald-300 flex items-center justify-center shrink-0">🧪</div>
+                      <div>
+                        <span className="text-[11px] text-indigo-300 block">Bidang Studi</span>
+                        <strong className="text-xs sm:text-sm text-white">Kimia SMA • Kurikulum Merdeka</strong>
+                      </div>
+                    </div>
+                    <div className="p-3.5 rounded-2xl bg-[#111338] border border-indigo-400/20 flex items-center gap-3">
+                      <div className="w-10 h-10 rounded-xl bg-amber-500/15 text-amber-300 flex items-center justify-center shrink-0">📅</div>
+                      <div>
+                        <span className="text-[11px] text-indigo-300 block">Tahun Pengembangan</span>
+                        <strong className="text-xs sm:text-sm text-white">2026</strong>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="p-5 rounded-3xl bg-[#191b4b]/90 border border-indigo-400/25 shadow-xl space-y-3.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-xs sm:text-sm font-bold text-cyan-300">🖼️ Ganti Tautan Foto Profil / Logo Sekolah (Pratinjau Langsung)</span>
+                    <button onClick={onBackHome} className="px-4 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs shadow transition">🏠 Beranda</button>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div className="flex gap-2">
+                      <input type="text" value={tempPhoto} onChange={(e) => setTempPhoto(e.target.value)} placeholder="Tempel URL foto profil Anda..." className="flex-1 min-w-0 px-3.5 py-2 rounded-xl bg-[#111338] border border-indigo-400/25 text-xs text-white placeholder-slate-400 focus:outline-none focus:border-cyan-400" />
+                      <button onClick={() => { if (tempPhoto.trim()) { setPhotoUrl(tempPhoto.trim()); setTempPhoto(''); } }} className="px-4 py-2 rounded-xl bg-cyan-400 hover:bg-cyan-300 text-slate-950 font-extrabold text-xs shrink-0">Pasang</button>
+                    </div>
+                    <div className="flex gap-2">
+                      <input type="text" value={tempLogo} onChange={(e) => setTempLogo(e.target.value)} placeholder="Tempel URL logo sekolah..." className="flex-1 min-w-0 px-3.5 py-2 rounded-xl bg-[#111338] border border-indigo-400/25 text-xs text-white placeholder-slate-400 focus:outline-none focus:border-purple-400" />
+                      <button onClick={() => { if (tempLogo.trim()) { setLogoUrl(tempLogo.trim()); setTempLogo(''); } }} className="px-4 py-2 rounded-xl bg-purple-500 hover:bg-purple-400 text-white font-extrabold text-xs shrink-0">Pasang</button>
+                    </div>
+                  </div>
+                  <p className="text-[11px] text-indigo-200/80 leading-relaxed">
+                    Tip: Anda juga dapat menempelkan link foto permanen pada variabel <code className="text-amber-300 font-mono font-bold">DEVELOPER_PHOTO_URL</code> dan <code className="text-amber-300 font-mono font-bold">SCHOOL_LOGO_URL</code> di bagian atas kode file <code className="text-cyan-300 font-mono font-bold">Index.html</code> ini.
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    // ============================================================================
+    // 12. APLIKASI UTAMA (SPLASH / LOGIN, SIDEBAR, DASHBOARD, GAMIFIKASI)
+    // ============================================================================
+    function App() {
+      const [darkMode, setDarkMode] = useState(true);
+      const [isLoggedIn, setIsLoggedIn] = useState(false);
+      const [showDevProfile, setShowDevProfile] = useState(false);
+      const [devPhotoUrl, setDevPhotoUrl] = useState(DEVELOPER_PHOTO_URL);
+      const [schoolLogoUrl, setSchoolLogoUrl] = useState(SCHOOL_LOGO_URL);
+      const [role, setRole] = useState('student');
+      const [activePage, setActivePage] = useState('dashboard');
+      const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+      const [toast, setToast] = useState(null);
+
+      const [user, setUser] = useState({
+        name: 'Quantum Explorer',
+        kelas: 'XI MIPA 1',
+        avatarId: 'av1',
+        xp: 420,
+        coins: 150,
+        unlockedAvatars: ['av1', 'av2'],
+        badges: ['bohr'],
+        completedGames: ['bohr_builder'],
+        dailyMissionDone: false
+      });
+
+      const [students, setStudents] = useState(INITIAL_STUDENTS_DEMO);
+      const [materials] = useState(INITIAL_MATERIALS);
+      const [quizBank] = useState(INITIAL_QUIZ_BANK);
+      const [quizHistory, setQuizHistory] = useState([
+        { mode: 'Latihan', score: 83, correct: 5, total: 6, date: 'Hari ini' }
+      ]);
+
+      const [loginName, setLoginName] = useState('Zainal Abidin');
+      const [loginClass, setLoginClass] = useState('XI MIPA 1');
+      const [loginAvatar, setLoginAvatar] = useState('av1');
+
+      const showToast = useCallback((msg) => {
+        setToast(msg);
+        setTimeout(() => setToast(null), 3500);
+      }, []);
+
+      const syncToSheets = useCallback((nextUser, avgScoreVal) => {
+        const lvl = getLevelInfo(nextUser.xp).level;
+        callAppsScript('syncProgressFromClient', {
+          name: nextUser.name,
+          kelas: nextUser.kelas,
+          xp: nextUser.xp,
+          coins: nextUser.coins,
+          level: lvl,
+          completedGames: nextUser.completedGames,
+          badges: nextUser.badges,
+          avgScore: avgScoreVal
+        });
+      }, []);
+
+      const handleReward = useCallback((xpGain, coinGain, badgeId = null) => {
+        setUser(prev => {
+          const hasBadge = badgeId && prev.badges.includes(badgeId);
+          const nextBadges = badgeId && !hasBadge ? [...prev.badges, badgeId] : prev.badges;
+          const updated = { ...prev, xp: prev.xp + xpGain, coins: prev.coins + coinGain, badges: nextBadges };
+          syncToSheets(updated, 85);
+          return updated;
+        });
+        showToast(`+${xpGain} XP & +${coinGain} Koin diperoleh!`);
+      }, [showToast, syncToSheets]);
+
+      const handleMarkGameDone = useCallback((gameId) => {
+        setUser(prev => prev.completedGames.includes(gameId) ? prev : { ...prev, completedGames: [...prev.completedGames, gameId] });
+      }, []);
+
+      const handleEarnBadge = useCallback((badgeId) => {
+        setUser(prev => {
+          if (prev.badges.includes(badgeId)) return prev;
+          showToast('🏅 Badge baru terbuka!');
+          const updated = { ...prev, badges: [...prev.badges, badgeId], xp: prev.xp + 50 };
+          syncToSheets(updated, 85);
+          return updated;
+        });
+      }, [showToast, syncToSheets]);
+
+      const handleCompleteQuiz = useCallback((entry) => {
+        setQuizHistory(prev => [entry, ...prev]);
+        callAppsScript('saveQuizFromClient', {
+          name: user.name,
+          kelas: user.kelas,
+          mode: entry.mode,
+          score: entry.score,
+          correct: entry.correct,
+          total: entry.total
+        });
+        handleReward(Math.max(40, entry.score), Math.round(entry.score / 2), entry.score >= 80 ? 'quantum_num' : null);
+      }, [handleReward, user.name, user.kelas]);
+
+      const levelInfo = useMemo(() => getLevelInfo(user.xp), [user.xp]);
+      const activeAvatar = AVATARS.find(a => a.id === user.avatarId) || AVATARS[0];
+      const avgQuizScore = quizHistory.length
+        ? Math.round(quizHistory.reduce((a, b) => a + b.score, 0) / quizHistory.length)
+        : 0;
+      const masteryPct = Math.min(100, Math.round((user.completedGames.length / 12) * 50 + (avgQuizScore * 0.5)));
+
+      const handleLogin = (selectedRole) => {
+        setRole(selectedRole);
+        if (selectedRole === 'student') {
+          const updated = { ...user, name: loginName.trim() || 'Quantum Explorer', kelas: loginClass.trim() || 'XI MIPA 1', avatarId: loginAvatar };
+          setUser(updated);
+          syncToSheets(updated, avgQuizScore);
+          setActivePage('dashboard');
+        } else {
+          setActivePage('teacher');
+        }
+        setIsLoggedIn(true);
+      };
+
+      if (showDevProfile) {
+        return (
+          <DeveloperProfileView
+            photoUrl={devPhotoUrl}
+            setPhotoUrl={setDevPhotoUrl}
+            logoUrl={schoolLogoUrl}
+            setLogoUrl={setSchoolLogoUrl}
+            onBackHome={() => setShowDevProfile(false)}
+          />
+        );
+      }
+
+      if (!isLoggedIn) {
+        return (
+          <div className="min-h-screen bg-[#050914] text-white flex flex-col justify-between p-4 sm:p-8 relative overflow-hidden">
+            <div className="absolute -top-32 -left-32 w-96 h-96 bg-cyan-500/20 rounded-full blur-3xl pointer-events-none" />
+            <div className="absolute -bottom-32 -right-32 w-96 h-96 bg-violet-600/25 rounded-full blur-3xl pointer-events-none" />
+
+            <div className="max-w-5xl w-full mx-auto flex justify-end relative z-20">
+              <button
+                onClick={() => setShowDevProfile(true)}
+                className="px-4 py-2 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-cyan-500/40 text-cyan-300 font-bold text-xs flex items-center gap-2 shadow-lg transition"
+              >
+                <img
+                  src={devPhotoUrl}
+                  alt="Profil"
+                  onError={(e) => { e.currentTarget.src = 'https://placehold.co/100x100/1e293b/38bdf8?text=ZA'; }}
+                  className="w-5 h-5 rounded-full object-cover"
+                />
+                <span>Profil Pengembang</span>
+              </button>
+            </div>
+
+            <div className="max-w-5xl w-full mx-auto my-auto grid grid-cols-1 lg:grid-cols-12 gap-8 items-center relative z-10">
+              <div className="lg:col-span-6 space-y-5">
+                <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-cyan-500/15 border border-cyan-500/30 text-cyan-300 text-xs font-bold">
+                  ✨ Media Pembelajaran Kimia SMA Kelas X / XI
+                </div>
+                <h1 className="text-4xl sm:text-5xl font-black tracking-tight leading-tight">
+                  QUANTUM LAB <span className="text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 via-blue-400 to-violet-400">CHEMISTRY</span>
+                </h1>
+                <p className="text-lg font-semibold text-amber-300">"Unlock the Electron. Explore the Quantum World."</p>
+                <p className="text-sm text-slate-300 leading-relaxed">
+                  Masuki laboratorium virtual futuristik untuk memahami Konfigurasi Elektron Bohr & Mekanika Kuantum, Prinsip Aufbau, Larangan Pauli, Aturan Hund, Visualisasi Orbital 3D, Empat Bilangan Kuantum, dan 12 Game Edukatif!
+                </p>
+                <div className="flex flex-wrap gap-2 pt-2">
+                  {['Interactive Learning', 'Virtual Laboratory', '3D Orbital Cloud', 'Gamification & AI Tutor'].map(tag => (
+                    <span key={tag} className="px-3 py-1 rounded-full bg-white/5 border border-white/10 text-xs font-semibold text-cyan-200">{tag}</span>
+                  ))}
+                </div>
+              </div>
+
+              <div className="lg:col-span-6 p-6 sm:p-8 rounded-3xl bg-slate-900/80 backdrop-blur-xl border border-slate-800 shadow-2xl space-y-5">
+                <h2 className="text-xl font-extrabold">Masuk ke Laboratorium Kuantum</h2>
+                <div className="space-y-3">
+                  <div>
+                    <label className="text-xs font-bold text-slate-400">Nama Lengkap</label>
+                    <input value={loginName} onChange={(e) => setLoginName(e.target.value)} className="mt-1 w-full px-4 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm focus:outline-none focus:border-cyan-400" placeholder="Masukkan namamu..." />
+                  </div>
+                  <div>
+                    <label className="text-xs font-bold text-slate-400">Kelas</label>
+                    <input value={loginClass} onChange={(e) => setLoginClass(e.target.value)} className="mt-1 w-full px-4 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm focus:outline-none focus:border-cyan-400" placeholder="Contoh: XI MIPA 1" />
+                  </div>
+                  <div>
+                    <label className="text-xs font-bold text-slate-400 block mb-1.5">Pilih Avatar Awal</label>
+                    <div className="grid grid-cols-2 gap-2">
+                      {AVATARS.slice(0, 2).map(av => (
+                        <button
+                          key={av.id}
+                          onClick={() => setLoginAvatar(av.id)}
+                          className={`p-3 rounded-xl border flex items-center gap-2.5 text-left transition ${loginAvatar === av.id ? 'border-cyan-400 bg-cyan-500/15' : 'border-slate-800 bg-slate-950/60'}`}
+                        >
+                          <span className="text-2xl">{av.emoji}</span>
+                          <span className="text-xs font-bold">{av.name}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
+                  <button onClick={() => handleLogin('student')} className="py-3 px-4 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 hover:opacity-95 font-extrabold text-sm shadow-lg shadow-cyan-500/25">
+                    ⚛️ Masuk Mode Siswa
+                  </button>
+                  <button onClick={() => handleLogin('teacher')} className="py-3 px-4 rounded-xl bg-gradient-to-r from-amber-500 to-orange-600 hover:opacity-95 text-slate-950 font-extrabold text-sm shadow-lg">
+                    👩‍🏫 Masuk Mode Guru
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <footer className="text-center text-xs text-slate-500 pt-6 relative z-10">
+              Media Pembelajaran Kimia SMA | Konfigurasi Elektron dan Bilangan Kuantum • Developed for Interactive Chemistry Learning
+            </footer>
+          </div>
+        );
+      }
+
+      const studentNav = [
+        { id: 'dashboard', label: '🧭 Dashboard Siswa' },
+        { id: 'map', label: '🗺️ Peta Petualangan' },
+        { id: 'bohr', label: '🪐 Lab Atom Bohr' },
+        { id: 'quantum', label: '⚛️ Lab Konfigurasi & Orbital' },
+        { id: 'orbital3d', label: '🔮 Visualisasi Orbital 3D' },
+        { id: 'qnum', label: '🎯 Kalkulator Bil. Kuantum' },
+        { id: 'games', label: '🎮 Game Center (12 Game)' },
+        { id: 'quiz', label: '📝 Pusat Kuis & Sertifikat' },
+        { id: 'tutor', label: '🤖 Quantum AI Tutor' },
+        { id: 'achievements', label: '🏅 Badge & Avatar Shop' },
+        { id: 'leaderboard', label: '🏆 Leaderboard' }
+      ];
+
+      const teacherNav = [
+        { id: 'teacher', label: '👩‍🏫 Dashboard & Analitik Guru' },
+        { id: 'bohr', label: '🪐 Demo Lab Bohr' },
+        { id: 'quantum', label: '⚛️ Demo Aufbau/Pauli/Hund' },
+        { id: 'orbital3d', label: '🔮 Demo Orbital 3D' },
+        { id: 'qnum', label: '🎯 Kalkulator Bil. Kuantum' },
+        { id: 'tutor', label: '🤖 Quantum AI Tutor' }
+      ];
+
+      const navItems = role === 'student' ? studentNav : teacherNav;
+
+      const leaderboardList = [
+        ...students.map(s => ({ name: s.name, kelas: s.kelas, xp: s.xp, isMe: false })),
+        { name: `${user.name} (Kamu)`, kelas: user.kelas, xp: user.xp, isMe: true }
+      ].sort((a, b) => b.xp - a.xp);
+
+      const adventureZones = [
+        { zone: 'Zona 1', title: 'Kulit Atom Bohr (2n²)', desc: 'Pahami kulit K, L, M, N, kapasitas 2n², dan elektron valensi.', targetPage: 'bohr', badgeId: 'bohr', color: 'from-cyan-500 to-blue-600' },
+        { zone: 'Zona 2', title: 'Subkulit s, p, d, f & Orbital 3D', desc: 'Eksplorasi awan probabilitas s, p, d, f dalam ruang 3 dimensi.', targetPage: 'orbital3d', badgeId: 'orbital', color: 'from-blue-500 to-indigo-600' },
+        { zone: 'Zona 3', title: 'Aufbau, Pauli & Hund', desc: 'Simulasi tangga energi, spin berlawanan, dan elektron sejajar.', targetPage: 'quantum', badgeId: 'aufbau', color: 'from-violet-500 to-purple-600' },
+        { zone: 'Zona 4', title: 'Empat Bilangan Kuantum', desc: 'Tentukan alamat unik elektron terakhir (n, l, m_l, m_s).', targetPage: 'qnum', badgeId: 'quantum_num', color: 'from-amber-500 to-orange-600' },
+        { zone: 'Zona 5', title: 'Arena Tantangan & Final Boss', desc: 'Taklukkan 12 game kuantum & ujian komprehensif C1–C4.', targetPage: 'games', badgeId: 'config_master', color: 'from-rose-500 to-violet-600' }
+      ];
+
+      return (
+        <div className={`min-h-screen flex flex-col ${darkMode ? 'bg-[#060b19] text-slate-100' : 'bg-slate-50 text-slate-900'}`}>
+          {toast && (
+            <div className="fixed bottom-5 right-5 z-50 px-5 py-3 rounded-2xl bg-gradient-to-r from-cyan-500 to-blue-600 text-white font-bold text-sm shadow-2xl animate-bounce">
+              {toast}
+            </div>
+          )}
+
+          <header className={`sticky top-0 z-30 border-b backdrop-blur-xl ${darkMode ? 'bg-slate-950/85 border-slate-800' : 'bg-white/90 border-slate-200'}`}>
+            <div className="max-w-7xl mx-auto px-4 h-16 flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <button onClick={() => setMobileMenuOpen(o => !o)} className="lg:hidden p-2 rounded-xl bg-slate-800/60 text-cyan-400 font-bold">
+                  {mobileMenuOpen ? '✕' : '☰'}
+                </button>
+                <div className="flex items-center gap-2.5 cursor-pointer" onClick={() => setActivePage(role === 'student' ? 'dashboard' : 'teacher')}>
+                  <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-cyan-400 to-violet-600 flex items-center justify-center text-white font-black shadow-lg">⚛️</div>
+                  <div>
+                    <span className="font-black tracking-tight text-sm sm:text-base block leading-none">QUANTUM LAB</span>
+                    <span className="text-[10px] text-cyan-400 font-bold tracking-widest">CHEMISTRY</span>
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2 sm:gap-3">
+                {role === 'student' && (
+                  <div className="hidden sm:flex items-center gap-3 px-3.5 py-1.5 rounded-full bg-slate-800/70 border border-slate-700/60 text-xs font-bold">
+                    <span className="text-cyan-400">Lv.{levelInfo.level} {levelInfo.title}</span>
+                    <span className="text-amber-400">⚡ {user.xp} XP</span>
+                    <span className="text-yellow-300">🪙 {user.coins}</span>
+                  </div>
+                )}
+
+                <button
+                  onClick={() => {
+                    const nextRole = role === 'student' ? 'teacher' : 'student';
+                    setRole(nextRole);
+                    setActivePage(nextRole === 'student' ? 'dashboard' : 'teacher');
+                  }}
+                  className="px-3 py-1.5 rounded-xl text-xs font-bold bg-violet-500/20 text-violet-400 border border-violet-500/30 hover:bg-violet-500/30"
+                >
+                  {role === 'student' ? 'Ke Mode Guru' : 'Ke Mode Siswa'}
+                </button>
+
+                <button onClick={() => setDarkMode(d => !d)} className={`p-2 rounded-xl border text-xs ${darkMode ? 'bg-slate-900 border-slate-700 text-amber-400' : 'bg-slate-100 border-slate-300 text-slate-700'}`} title="Ubah Tema">
+                  {darkMode ? '☀️' : '🌙'}
+                </button>
+
+                <button onClick={() => setIsLoggedIn(false)} className="px-2.5 py-2 rounded-xl bg-rose-500/15 text-rose-400 hover:bg-rose-500/25 text-xs font-bold" title="Keluar">
+                  Keluar
+                </button>
+
+                <button
+                  onClick={() => setShowDevProfile(true)}
+                  className="px-3 py-1.5 rounded-xl bg-gradient-to-r from-cyan-500/20 to-violet-500/20 hover:from-cyan-500/30 hover:to-violet-500/30 border border-cyan-400/40 text-cyan-300 font-bold text-xs flex items-center gap-2 transition"
+                  title="Profil Pengembang Aplikasi"
+                >
+                  <img
+                    src={devPhotoUrl}
+                    alt="Profil"
+                    onError={(e) => { e.currentTarget.src = 'https://placehold.co/100x100/1e293b/38bdf8?text=ZA'; }}
+                    className="w-5 h-5 rounded-full object-cover border border-cyan-300/60"
+                  />
+                  <span className="hidden md:inline">Profil</span>
+                </button>
+              </div>
+            </div>
+          </header>
+
+          <div className="flex-1 max-w-7xl w-full mx-auto flex">
+            <aside className={`${mobileMenuOpen ? 'fixed inset-y-16 left-0 z-40 block' : 'hidden'} lg:block w-64 shrink-0 border-r p-4 space-y-1.5 ${darkMode ? 'bg-slate-950/95 border-slate-800' : 'bg-white border-slate-200'}`}>
+              {navItems.map(item => {
+                const active = activePage === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    onClick={() => { setActivePage(item.id); setMobileMenuOpen(false); }}
+                    className={`w-full text-left px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition ${active ? 'bg-gradient-to-r from-cyan-500 to-blue-600 text-white shadow-lg shadow-cyan-500/20' : darkMode ? 'text-slate-400 hover:bg-slate-900 hover:text-white' : 'text-slate-600 hover:bg-slate-100'}`}
+                  >
+                    {item.label}
+                  </button>
+                );
+              })}
+            </aside>
+
+            <main className="flex-1 p-4 sm:p-6 lg:p-8 overflow-x-hidden">
+              {activePage === 'dashboard' && (
+                <div className="space-y-6">
+                  <div className="p-6 rounded-3xl bg-gradient-to-r from-indigo-950 via-slate-900 to-cyan-950 border border-cyan-500/30 text-white flex flex-wrap items-center justify-between gap-6">
+                    <div className="flex items-center gap-4">
+                      <div className={`w-16 h-16 rounded-2xl bg-gradient-to-br ${activeAvatar.color} flex items-center justify-center text-3xl shadow-xl`}>
+                        {activeAvatar.emoji}
+                      </div>
+                      <div>
+                        <span className="text-xs font-bold uppercase tracking-wider text-cyan-400">Welcome to Quantum Lab!</span>
+                        <h1 className="text-2xl sm:text-3xl font-black">{user.name}</h1>
+                        <p className="text-xs text-slate-300">{user.kelas} • Level {levelInfo.level}: <strong className="text-amber-300">{levelInfo.title}</strong></p>
+                      </div>
+                    </div>
+                    <div className="w-full sm:w-64 space-y-1.5">
+                      <div className="flex justify-between text-xs font-bold">
+                        <span>XP: {user.xp}</span>
+                        <span className="text-cyan-300">{levelInfo.next ? `Menuju Lv.${levelInfo.next.level} (${levelInfo.next.minXp} XP)` : 'Max Level!'}</span>
+                      </div>
+                      <div className="w-full h-2.5 bg-slate-800 rounded-full overflow-hidden">
+                        <div className="h-full bg-gradient-to-r from-cyan-400 to-amber-400 transition-all" style={{ width: `${levelInfo.progress}%` }} />
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                    {[
+                      { label: 'Materi Selesai', val: `${Math.min(materials.length, user.badges.length)} / ${materials.length}`, icon: '📘' },
+                      { label: 'Game Diselesaikan', val: `${user.completedGames.length} / 12`, icon: '🎮' },
+                      { label: 'Nilai Rata-rata', val: `${avgQuizScore}`, icon: '📊' },
+                      { label: 'Penguasaan Materi', val: `${masteryPct}%`, icon: '🎯' }
+                    ].map(st => (
+                      <div key={st.label} className={`p-4 rounded-2xl border ${darkMode ? 'bg-slate-900/80 border-slate-800' : 'bg-white border-slate-200'}`}>
+                        <div className="flex items-center justify-between">
+                          <span className="text-xs text-slate-400">{st.label}</span>
+                          <span>{st.icon}</span>
+                        </div>
+                        <div className="text-2xl font-black mt-1.5">{st.val}</div>
+                      </div>
+                    ))}
+                  </div>
+
+                  <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+                    <div className={`lg:col-span-7 p-5 rounded-2xl border flex flex-col justify-between ${darkMode ? 'bg-slate-900/80 border-slate-800' : 'bg-white border-slate-200'}`}>
+                      <div>
+                        <span className="text-xs font-bold uppercase text-cyan-400">Continue Learning</span>
+                        <h3 className="text-lg font-extrabold mt-1">Eksplorasi Orbital 3D & Empat Bilangan Kuantum</h3>
+                        <p className="text-xs text-slate-400 mt-1">Lanjutkan petualanganmu memahami bentuk awan probabilitas s, p, d, f serta menentukan nilai n, l, m_l, dan m_s elektron terakhir.</p>
+                      </div>
+                      <div className="flex flex-wrap gap-2 mt-4">
+                        <button onClick={() => setActivePage('orbital3d')} className="px-4 py-2 rounded-xl bg-cyan-500 text-slate-950 font-bold text-xs">Buka Orbital 3D</button>
+                        <button onClick={() => setActivePage('qnum')} className="px-4 py-2 rounded-xl bg-violet-600 text-white font-bold text-xs">Kalkulator Bil. Kuantum</button>
+                      </div>
+                    </div>
+
+                    <div className={`lg:col-span-5 p-5 rounded-2xl border flex flex-col justify-between ${darkMode ? 'bg-slate-900/80 border-slate-800' : 'bg-white border-slate-200'}`}>
+                      <div>
+                        <span className="text-xs font-bold uppercase text-amber-400">Daily Quantum Mission</span>
+                        <h3 className="text-base font-extrabold mt-1">Tentukan Konfigurasi Kromium (Z=24)</h3>
+                        <p className="text-xs text-slate-400 mt-1">Klaim hadiah harianmu setelah mempelajari pengecualian kestabilan setengah penuh 3d⁵!</p>
+                      </div>
+                      <button
+                        disabled={user.dailyMissionDone}
+                        onClick={() => {
+                          setUser(p => ({ ...p, dailyMissionDone: true }));
+                          handleReward(100, 40);
+                        }}
+                        className={`mt-4 w-full py-2.5 rounded-xl font-bold text-xs ${user.dailyMissionDone ? 'bg-emerald-500/20 text-emerald-400' : 'bg-gradient-to-r from-amber-500 to-orange-500 text-slate-950'}`}
+                      >
+                        {user.dailyMissionDone ? '✓ Misi Harian Selesai (+100 XP)' : '🎁 Klaim Misi Harian (+100 XP & 40 Koin)'}
+                      </button>
+                    </div>
+                  </div>
+
+                  <div>
+                    <h3 className="text-lg font-extrabold mb-3">🗺️ Peta Petualangan Quantum Lab</h3>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+                      {adventureZones.map(z => {
+                        const unlocked = user.badges.includes(z.badgeId);
+                        return (
+                          <div key={z.zone} onClick={() => setActivePage(z.targetPage)} className={`p-4 rounded-2xl border cursor-pointer transition hover:-translate-y-1 ${darkMode ? 'bg-slate-900/80 border-slate-800 hover:border-cyan-500/50' : 'bg-white border-slate-200'}`}>
+                            <div className="flex items-center justify-between mb-2">
+                              <span className={`px-2 py-0.5 rounded-md text-[10px] font-bold text-white bg-gradient-to-r ${z.color}`}>{z.zone}</span>
+                              <span className="text-xs font-bold text-emerald-400">{unlocked ? '✓' : '→'}</span>
+                            </div>
+                            <h4 className="font-bold text-sm">{z.title}</h4>
+                            <p className="text-[11px] text-slate-400 mt-1">{z.desc}</p>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {activePage === 'map' && (
+                <div className="space-y-6">
+                  <h2 className="text-2xl font-extrabold">🗺️ Peta Petualangan & Materi Interaktif</h2>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    {adventureZones.map(z => (
+                      <div key={z.zone} className={`p-5 rounded-2xl border flex flex-col justify-between ${darkMode ? 'bg-slate-900/80 border-slate-800' : 'bg-white border-slate-200'}`}>
+                        <div>
+                          <span className={`px-2.5 py-1 rounded-lg text-xs font-bold text-white bg-gradient-to-r ${z.color}`}>{z.zone}</span>
+                          <h3 className="text-lg font-extrabold mt-2">{z.title}</h3>
+                          <p className="text-xs text-slate-400 mt-1">{z.desc}</p>
+                        </div>
+                        <button onClick={() => setActivePage(z.targetPage)} className="mt-4 py-2.5 rounded-xl bg-cyan-500 text-slate-950 font-bold text-xs">
+                          Masuk ke {z.zone} →
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {activePage === 'bohr' && <BohrAtomLab darkMode={darkMode} onReward={handleReward} />}
+              {activePage === 'quantum' && <QuantumConfigLab darkMode={darkMode} onReward={handleReward} />}
+              {activePage === 'orbital3d' && <Orbital3DVisualizer darkMode={darkMode} onEarnBadge={handleEarnBadge} />}
+              {activePage === 'qnum' && <QuantumNumberLab darkMode={darkMode} />}
+              {activePage === 'games' && <GameCenter darkMode={darkMode} onReward={handleReward} completedGames={user.completedGames} onMarkGameDone={handleMarkGameDone} />}
+              {activePage === 'quiz' && <QuizCenter darkMode={darkMode} quizBank={quizBank} user={user} onCompleteQuiz={handleCompleteQuiz} quizHistory={quizHistory} />}
+              {activePage === 'tutor' && <QuantumAITutor darkMode={darkMode} />}
+
+              {activePage === 'achievements' && (
+                <div className="space-y-6">
+                  <div>
+                    <h2 className="text-2xl font-extrabold">🏅 Badge Pencapaian & Toko Avatar</h2>
+                    <p className="text-sm text-slate-400">Koin kamu saat ini: <strong className="text-amber-400">🪙 {user.coins}</strong></p>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                    {BADGES_CATALOG.map(b => {
+                      const earned = user.badges.includes(b.id);
+                      return (
+                        <div key={b.id} className={`p-4 rounded-2xl border flex items-center gap-3.5 ${earned ? 'bg-cyan-500/10 border-cyan-500/40' : darkMode ? 'bg-slate-900/50 border-slate-800 opacity-50' : 'bg-white border-slate-200 opacity-50'}`}>
+                          <div className="text-3xl">{b.icon}</div>
+                          <div>
+                            <h4 className="font-bold text-sm">{b.name}</h4>
+                            <p className="text-xs text-slate-400">{b.desc}</p>
+                            <span className={`text-[10px] font-bold ${earned ? 'text-emerald-400' : 'text-slate-500'}`}>{earned ? '✓ Terbuka' : '🔒 Terkunci'}</span>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                  <h3 className="text-lg font-extrabold pt-2">🧑‍🚀 Pilih & Buka Avatar Quantum Explorer</h3>
+                  <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+                    {AVATARS.map(av => {
+                      const unlocked = user.unlockedAvatars.includes(av.id);
+                      const equipped = user.avatarId === av.id;
+                      return (
+                        <div key={av.id} className={`p-4 rounded-2xl border text-center space-y-2 ${equipped ? 'border-cyan-400 bg-cyan-500/15' : darkMode ? 'bg-slate-900/80 border-slate-800' : 'bg-white border-slate-200'}`}>
+                          <div className={`w-14 h-14 mx-auto rounded-2xl bg-gradient-to-br ${av.color} flex items-center justify-center text-3xl`}>{av.emoji}</div>
+                          <div className="font-bold text-xs">{av.name}</div>
+                          {unlocked ? (
+                            <button onClick={() => setUser(p => ({ ...p, avatarId: av.id }))} className={`w-full py-1.5 rounded-lg text-xs font-bold ${equipped ? 'bg-emerald-500 text-slate-950' : 'bg-slate-800 text-white'}`}>
+                              {equipped ? 'Dipakai' : 'Gunakan'}
+                            </button>
+                          ) : (
+                            <button
+                              onClick={() => {
+                                if (user.coins >= av.cost) {
+                                  setUser(p => ({ ...p, coins: p.coins - av.cost, unlockedAvatars: [...p.unlockedAvatars, av.id], avatarId: av.id }));
+                                  showToast(`Avatar ${av.name} berhasil dibuka!`);
+                                } else {
+                                  showToast('Koin belum cukup! Mainkan game untuk menambah koin.');
+                                }
+                              }}
+                              className="w-full py-1.5 rounded-lg text-xs font-bold bg-amber-500 text-slate-950"
+                            >
+                              🪙 {av.cost}
+                            </button>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {activePage === 'leaderboard' && (
+                <div className="space-y-4">
+                  <h2 className="text-2xl font-extrabold">🏆 Peringkat Quantum Explorer</h2>
+                  <div className={`rounded-2xl border divide-y ${darkMode ? 'bg-slate-900/80 border-slate-800 divide-slate-800' : 'bg-white border-slate-200 divide-slate-200'}`}>
+                    {leaderboardList.map((item, idx) => (
+                      <div key={idx} className={`p-4 flex items-center justify-between ${item.isMe ? 'bg-cyan-500/15' : ''}`}>
+                        <div className="flex items-center gap-3">
+                          <span className={`w-8 h-8 rounded-full flex items-center justify-center font-black text-sm ${idx === 0 ? 'bg-amber-400 text-slate-950' : idx === 1 ? 'bg-slate-300 text-slate-950' : idx === 2 ? 'bg-amber-700 text-white' : 'bg-slate-800 text-slate-400'}`}>
+                            {idx + 1}
+                          </span>
+                          <div>
+                            <div className="font-bold text-sm">{item.name}</div>
+                            <div className="text-xs text-slate-400">{item.kelas}</div>
+                          </div>
+                        </div>
+                        <div className="font-mono font-extrabold text-cyan-400">⚡ {item.xp} XP</div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {activePage === 'teacher' && (
+                <TeacherDashboard
+                  darkMode={darkMode}
+                  students={students}
+                  setStudents={setStudents}
+                />
+              )}
+            </main>
+          </div>
+
+          <footer className={`border-t py-4 px-4 text-center text-xs ${darkMode ? 'bg-slate-950 border-slate-800 text-slate-400' : 'bg-white border-slate-200 text-slate-500'}`}>
+            <strong>QUANTUM LAB CHEMISTRY</strong> — Media Pembelajaran Kimia SMA | Konfigurasi Elektron dan Bilangan Kuantum • <em>Developed for Interactive Chemistry Learning</em>
+          </footer>
+        </div>
+      );
+    }
+
+    const root = ReactDOM.createRoot(document.getElementById('root'));
+    root.render(<App />);
+  </script>
+</body>
+</html>
